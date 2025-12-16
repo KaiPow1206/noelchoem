@@ -623,15 +623,6 @@ function createDecorations() {
     const loveCanvas = document.createElement('canvas');
     loveCanvas.width = 1024;
     loveCanvas.height = 256;
-    const lCtx = loveCanvas.getContext('2d');
-    lCtx.font = 'bold 120px "Segoe UI", sans-serif';
-    lCtx.fillStyle = '#FF69B4';
-    lCtx.textAlign = 'center';
-    lCtx.shadowColor = "#FF1493";
-    lCtx.shadowBlur = 50;
-    lCtx.shadowOffsetX = 2;
-    lCtx.shadowOffsetY = 2;
-    lCtx.fillText("I LOVE YOU ❤️", 512, 130);
     const loveTex = new THREE.CanvasTexture(loveCanvas);
     loveTex.needsUpdate = true;
     const loveMat = new THREE.MeshBasicMaterial({
