@@ -1121,8 +1121,3 @@ function updateCameraForDevice() {
 
     camera.updateProjectionMatrix();
 }
-
-
-
-
-
