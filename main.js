@@ -394,7 +394,6 @@ function createPhotos() {
     const frameTexture = createPhotoFrameTexture();
     frameTexture.needsUpdate = true;
 
-    // Khung chính với texture đẹp
     const borderMat = new THREE.MeshBasicMaterial({
         map: frameTexture,
         transparent: true,
@@ -402,7 +401,6 @@ function createPhotos() {
         side: THREE.DoubleSide
     });
 
-    // Khung glow bên ngoài
     const glowGeo = new THREE.PlaneGeometry(10, 10);
     const glowMat = new THREE.MeshBasicMaterial({
         color: 0xFFB6C1,
@@ -411,30 +409,35 @@ function createPhotos() {
         side: THREE.DoubleSide
     });
 
+    // 🔀 RANDOM 1 LẦN DUY NHẤT
+    const indices = [...Array(photoTextures.length).keys()];
+    indices.sort(() => Math.random() - 0.5);
+
     for (let i = 0; i < 5; i++) {
         const mat = new THREE.MeshBasicMaterial({
-            map: photoTextures[i],
+            map: photoTextures[indices[i]],
             side: THREE.DoubleSide
         });
-        const mesh = new THREE.Mesh(geo, mat);
-        mesh.renderOrder = 10;   
 
-        // Khung chính
+        const mesh = new THREE.Mesh(geo, mat);
+        mesh.renderOrder = 10;
+
         const border = new THREE.Mesh(borderGeo, borderMat);
         border.position.z = -0.1;
         mesh.add(border);
 
-        // Glow effect
         const glow = new THREE.Mesh(glowGeo, glowMat);
         glow.position.z = -0.15;
         mesh.add(glow);
 
         mesh.visible = false;
         mesh.scale.set(0, 0, 0);
+
         scene.add(mesh);
         photoMeshes.push(mesh);
     }
 }
+
 
 function createSnowflakeTexture() {
     const canvas = document.createElement('canvas');
@@ -619,7 +622,6 @@ function createDecorations() {
 
     scene.add(starMesh);
 
-    // I LOVE YOU TEXT - Màu hồng cho text tình yêu
     const loveCanvas = document.createElement('canvas');
     loveCanvas.width = 1024;
     loveCanvas.height = 256;
