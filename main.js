@@ -103,6 +103,9 @@ function init3D() {
     camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
     camera.position.z = 100;
 
+    updateCameraForDevice();
+    window.addEventListener('resize', updateCameraForDevice);
+
     renderer = new THREE.WebGLRenderer({
         antialias: true,
         alpha: false,
@@ -1107,4 +1110,14 @@ window.addEventListener('resize', () => {
         renderer.setSize(window.innerWidth, window.innerHeight);
     }
 });
+
+function updateCameraForDevice() {
+    const isMobile = window.innerWidth < 768;
+
+    camera.fov = isMobile ? 95 : 75;
+    camera.updateProjectionMatrix();
+}
+
+
+
 
