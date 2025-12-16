@@ -97,29 +97,15 @@ let handX = 0.5;
 // ==========================================
 function init3D() {
     const container = document.getElementById('canvas-container');
-
     scene = new THREE.Scene();
     scene.fog = new THREE.FogExp2(0x000000, 0.0015);
 
-    // 🎥 CAMERA
-    camera = new THREE.PerspectiveCamera(
-        60,
-        window.innerWidth / window.innerHeight,
-        0.1,
-        2000
-    );
+    camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
+    camera.position.z = 100;
 
-    camera.near = 0.1;
-    camera.far = 2000;
-    camera.position.set(0, 0, 100);
-    camera.lookAt(0, 0, 0);
-    camera.updateProjectionMatrix();
-
-    // 📱 ADAPT MOBILE
     updateCameraForDevice();
     window.addEventListener('resize', updateCameraForDevice);
 
-    // 🖥 RENDERER
     renderer = new THREE.WebGLRenderer({
         antialias: true,
         alpha: false,
@@ -127,30 +113,22 @@ function init3D() {
         stencil: false,
         depth: true
     });
-
-    renderer.setSize(
-        document.documentElement.clientWidth,
-        document.documentElement.clientHeight
-    );
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 3));
     renderer.shadowMap.enabled = false;
     renderer.sortObjects = true;
-
     container.appendChild(renderer.domElement);
 
-    // ✨ OBJECTS
-    groupGold  = createParticleSystem('gold',  CONFIG.goldCount,  2.2);
-    groupRed   = createParticleSystem('red',   CONFIG.redCount,   3.8);
+    groupGold = createParticleSystem('gold', CONFIG.goldCount, 2.2);
+    groupRed = createParticleSystem('red', CONFIG.redCount, 3.8);
     groupGreen = createParticleSystem('green', CONFIG.greenCount, 2.5);
-    groupGift  = createParticleSystem('gift',  CONFIG.giftCount,  3.2);
+    groupGift = createParticleSystem('gift', CONFIG.giftCount, 3.2);
 
     createPhotos();
     createDecorations();
     createSparkles();
-
     animate();
 }
-
 
 function createParticleSystem(type, count, size) {
     const pPositions = [];
@@ -439,6 +417,7 @@ function createPhotos() {
             side: THREE.DoubleSide
         });
         const mesh = new THREE.Mesh(geo, mat);
+        mesh.renderOrder = 10;   
 
         // Khung chính
         const border = new THREE.Mesh(borderGeo, borderMat);
@@ -565,6 +544,7 @@ function createSparkles() {
     });
 
     const sparkles = new THREE.Points(sparkleGeo, sparkleMat);
+    sparkles.renderOrder = 1;  
     scene.add(sparkles);
     sparkleMeshes.push(sparkles);
 }
@@ -793,7 +773,7 @@ function createLEDStrings() {
                 mat
             );
 
-            led.position.set(x, y, 20);
+            led.position.set(x, y, 0);
             led.userData.base = { x, y };
 
             group.add(led);
@@ -1140,16 +1120,14 @@ function updateCameraForDevice() {
 
     if (isMobile) {
         camera.fov = 100;
-        camera.position.set(0, 0, 75);
+        camera.position.z = 85; 
     } else {
         camera.fov = 75;
-        camera.position.set(0, 0, 100);
+        camera.position.z = 100;
     }
 
-    camera.lookAt(0, 0, 0); 
     camera.updateProjectionMatrix();
 }
-
 
 
 
