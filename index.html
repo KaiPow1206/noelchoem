@@ -1,26 +1,41 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes">
     <title>Merry Christmas</title>
-    
+
     <link rel="stylesheet" href="styles.css">
-    
+
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
-    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/control_utils/control_utils.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/control_utils/control_utils.js"
+        crossorigin="anonymous"></script>
     <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
 </head>
+
 <body>
     <div id="error-log"></div>
-    
+
     <!-- UI Layer -->
     <div id="ui-layer">
         <div class="guide">
-            🖐 <b>Open:</b> Explode &nbsp;|&nbsp; 🫶 <b>Heart:</b> Love &nbsp;|&nbsp; ✊ <b>Fist:</b> Tree
+            🖐 <b>Mở tay</b> &nbsp;|&nbsp; 🫶 <b>Trái tim</b> &nbsp;|&nbsp; ✊ <b>Đóng tay</b>
         </div>
-        <button id="btnStart" onclick="startSystem()">START</button>
+
+        <div class="button-group">
+            <button id="btnSelectImages">Chọn Ảnh (<span id="imageCounter">0</span>/5)</button>
+            <button id="btnStart" onclick="startSystem()">START MAGIC</button>
+        </div>
+        <input type="file" id="imageInput" accept="image/*" multiple style="display: none;">
+    </div>
+
+    <div id="credit">Developed by KaiPow</div>
+
+    <!-- Title Screen -->
+    <div id="title-screen">
+        <h1 class="main-title">Noel cho em</h1>
     </div>
 
     <div id="canvas-container"></div>
@@ -29,4 +44,5 @@
 
     <script src="main.js"></script>
 </body>
+
 </html>

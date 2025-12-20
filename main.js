@@ -11,6 +11,10 @@ const photoFiles = ['./image1.jpeg', './image2.jpeg', './image3.jpeg', './image4
 const photoTextures = [];
 photoFiles.forEach((f, i) => photoTextures[i] = loader.load(f));
 
+// User selected images
+let userSelectedImages = [];
+let imageShuffleOrder = [0, 1, 2, 3, 4];
+
 function createCustomTexture(type) {
     const canvas = document.createElement('canvas');
     canvas.width = 256;
@@ -89,6 +93,7 @@ let giftBoxes = [];
 let ledStrings = [];
 
 let state = 'TREE';
+let previousState = 'TREE';
 let selectedIndex = 0;
 let handX = 0.5;
 
@@ -106,15 +111,21 @@ function init3D() {
     updateCameraForDevice();
     window.addEventListener('resize', updateCameraForDevice);
 
+    // Optimize renderer for device
+    const isMobile = window.innerWidth < 768;
+    const isSmallMobile = window.innerWidth < 480;
+    
     renderer = new THREE.WebGLRenderer({
-        antialias: true,
+        antialias: !isSmallMobile, // Disable antialiasing on small devices for performance
         alpha: false,
         powerPreference: "high-performance",
         stencil: false,
         depth: true
     });
     renderer.setSize(window.innerWidth, window.innerHeight);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 3));
+    // Limit pixel ratio for better performance on mobile
+    const maxPixelRatio = isSmallMobile ? 1.5 : (isMobile ? 2 : 3);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, maxPixelRatio));
     renderer.shadowMap.enabled = false;
     renderer.sortObjects = true;
     container.appendChild(renderer.domElement);
@@ -409,13 +420,11 @@ function createPhotos() {
         side: THREE.DoubleSide
     });
 
-    // 🔀 RANDOM 1 LẦN DUY NHẤT
-    const indices = [...Array(photoTextures.length).keys()];
-    indices.sort(() => Math.random() - 0.5);
-
+    // Use textures in order - shuffle will happen on explode
     for (let i = 0; i < 5; i++) {
+        const textureIndex = i < photoTextures.length ? i : 0;
         const mat = new THREE.MeshBasicMaterial({
-            map: photoTextures[indices[i]],
+            map: photoTextures[textureIndex],
             side: THREE.DoubleSide
         });
 
@@ -432,6 +441,7 @@ function createPhotos() {
 
         mesh.visible = false;
         mesh.scale.set(0, 0, 0);
+        mesh.userData.textureIndex = textureIndex; // Store original texture index
 
         scene.add(mesh);
         photoMeshes.push(mesh);
@@ -981,6 +991,26 @@ function animate() {
         giftBoxes.forEach(box => box.visible = false);
         ledStrings.forEach(ledString => ledString.group.visible = false);
 
+        // Shuffle image order when entering EXPLODE state from a different state
+        if (previousState !== 'EXPLODE') {
+            // Shuffle the texture indices array
+            imageShuffleOrder = [...Array(photoTextures.length).keys()];
+            for (let i = imageShuffleOrder.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [imageShuffleOrder[i], imageShuffleOrder[j]] = [imageShuffleOrder[j], imageShuffleOrder[i]];
+            }
+            
+            // Update photo meshes with shuffled textures - each position gets a different image
+            photoMeshes.forEach((mesh, i) => {
+                const shuffledIndex = imageShuffleOrder[i];
+                if (shuffledIndex < photoTextures.length && photoTextures[shuffledIndex]) {
+                    mesh.material.map = photoTextures[shuffledIndex];
+                    mesh.material.needsUpdate = true;
+                    mesh.userData.textureIndex = shuffledIndex;
+                }
+            });
+        }
+
         const baseAngle = groupGold.rotation.y;
         const angleStep = (Math.PI * 2) / 5;
         let bestIdx = 0;
@@ -1024,11 +1054,28 @@ function animate() {
             }
         });
     }
+    
+    // Update previousState at the end of each frame
+    previousState = state;
+    
     renderer.render(scene, camera);
 }
 
 function startSystem() {
-    document.getElementById('btnStart').style.display = 'none';
+    const btnStart = document.getElementById('btnStart');
+    const btnSelectImages = document.getElementById('btnSelectImages');
+    const buttonGroup = document.querySelector('.button-group');
+    const credit = document.getElementById('credit');
+    
+    if (btnStart) btnStart.style.display = 'none';
+    if (btnSelectImages) btnSelectImages.style.display = 'none';
+    if (buttonGroup) buttonGroup.style.display = 'none';
+    if (credit) credit.style.display = 'none';
+    
+    const titleScreen = document.getElementById('title-screen');
+    if (titleScreen) {
+        titleScreen.style.display = 'none';
+    }
     bgMusic.play().catch(e => console.log(e));
     init3D();
 
@@ -1101,17 +1148,32 @@ function startSystem() {
 window.addEventListener('resize', () => {
     if (camera && renderer) {
         camera.aspect = window.innerWidth / window.innerHeight;
-        camera.updateProjectionMatrix();
+        updateCameraForDevice();
         renderer.setSize(window.innerWidth, window.innerHeight);
+        
+        // Update pixel ratio on resize
+        const isMobile = window.innerWidth < 768;
+        const isSmallMobile = window.innerWidth < 480;
+        const maxPixelRatio = isSmallMobile ? 1.5 : (isMobile ? 2 : 3);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, maxPixelRatio));
     }
+});
+
+// Initialize image selection on page load
+document.addEventListener('DOMContentLoaded', () => {
+    initImageSelection();
 });
 
 function updateCameraForDevice() {
     if (!camera) return;
 
     const isMobile = window.innerWidth < 768;
+    const isSmallMobile = window.innerWidth < 480;
 
-    if (isMobile) {
+    if (isSmallMobile) {
+        camera.fov = 110;
+        camera.position.z = 80;
+    } else if (isMobile) {
         camera.fov = 100;
         camera.position.z = 85; 
     } else {
@@ -1120,4 +1182,120 @@ function updateCameraForDevice() {
     }
 
     camera.updateProjectionMatrix();
+}
+
+// ==========================================
+// IMAGE SELECTION AND CONVERSION
+// ==========================================
+function convertImageToJPEG(file) {
+    return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = function(e) {
+            const img = new Image();
+            img.onload = function() {
+                const canvas = document.createElement('canvas');
+                canvas.width = img.width;
+                canvas.height = img.height;
+                const ctx = canvas.getContext('2d');
+                ctx.drawImage(img, 0, 0);
+                
+                canvas.toBlob((blob) => {
+                    if (blob) {
+                        const url = URL.createObjectURL(blob);
+                        resolve(url);
+                    } else {
+                        reject(new Error('Failed to convert image'));
+                    }
+                }, 'image/jpeg', 0.92);
+            };
+            img.onerror = reject;
+            img.src = e.target.result;
+        };
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+    });
+}
+
+function updateImageCounter() {
+    const counter = document.getElementById('imageCounter');
+    if (counter) {
+        counter.textContent = userSelectedImages.length;
+    }
+}
+
+function loadUserImages() {
+    // Update photoTextures with user selected images
+    for (let i = 0; i < userSelectedImages.length && i < 5; i++) {
+        // Dispose old texture if it exists
+        if (photoTextures[i]) {
+            if (photoTextures[i].dispose) {
+                photoTextures[i].dispose();
+            }
+            if (photoTextures[i].image && photoTextures[i].image.src) {
+                // Only revoke if it's a blob URL (user-selected image)
+                if (photoTextures[i].image.src.startsWith('blob:')) {
+                    URL.revokeObjectURL(photoTextures[i].image.src);
+                }
+            }
+        }
+        // Load new texture
+        photoTextures[i] = loader.load(userSelectedImages[i]);
+    }
+    
+    // Update existing photo meshes if already created
+    if (photoMeshes.length > 0) {
+        photoMeshes.forEach((mesh, i) => {
+            if (i < userSelectedImages.length && photoTextures[i]) {
+                mesh.material.map = photoTextures[i];
+                mesh.material.needsUpdate = true;
+                mesh.userData.textureIndex = i;
+            }
+        });
+        
+        // Reset shuffle order when images are updated
+        imageShuffleOrder = [...Array(photoTextures.length).keys()];
+    }
+}
+
+function initImageSelection() {
+    const btnSelect = document.getElementById('btnSelectImages');
+    const imageInput = document.getElementById('imageInput');
+    
+    if (!btnSelect || !imageInput) return;
+    
+    btnSelect.addEventListener('click', () => {
+        imageInput.click();
+    });
+    
+    imageInput.addEventListener('change', async (e) => {
+        const files = Array.from(e.target.files || []);
+        if (files.length === 0) return;
+        
+        // Clear previous selections if starting fresh
+        if (userSelectedImages.length >= 5) {
+            userSelectedImages.forEach(url => URL.revokeObjectURL(url));
+            userSelectedImages = [];
+        }
+        
+        // Process up to 5 images
+        const filesToProcess = files.slice(0, 5 - userSelectedImages.length);
+        
+        try {
+            const convertedImages = await Promise.all(
+                filesToProcess.map(file => convertImageToJPEG(file))
+            );
+            
+            userSelectedImages.push(...convertedImages);
+            updateImageCounter();
+            loadUserImages();
+        } catch (error) {
+            console.error('Error converting images:', error);
+            alert('Có lỗi khi xử lý ảnh. Vui lòng thử lại.');
+        }
+        
+        // Reset input to allow selecting the same file again
+        imageInput.value = '';
+    });
+    
+    updateImageCounter();
 }
