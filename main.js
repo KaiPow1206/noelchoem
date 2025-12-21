@@ -73,16 +73,53 @@ const textures = {
 // ==========================================
 // 2. SYSTEM CONFIG
 // ==========================================
-const CONFIG = {
-    goldCount: 2000,
-    redCount: 300,
-    greenCount: 400,
-    giftCount: 150,
-    explodeRadius: 65,
-    photoOrbitRadius: 25,
-    treeHeight: 70,
-    treeBaseRadius: 35
-};
+function getDeviceConfig() {
+    const isMobile = window.innerWidth < 768;
+    const isSmallMobile = window.innerWidth < 480;
+    
+    if (isSmallMobile) {
+        return {
+            goldCount: 800,
+            redCount: 120,
+            greenCount: 160,
+            giftCount: 60,
+            explodeRadius: 65,
+            photoOrbitRadius: 25,
+            treeHeight: 70,
+            treeBaseRadius: 35,
+            sparkleCount: 60,
+            ledCount: 18
+        };
+    } else if (isMobile) {
+        return {
+            goldCount: 1200,
+            redCount: 180,
+            greenCount: 240,
+            giftCount: 90,
+            explodeRadius: 65,
+            photoOrbitRadius: 25,
+            treeHeight: 70,
+            treeBaseRadius: 35,
+            sparkleCount: 90,
+            ledCount: 22
+        };
+    } else {
+        return {
+            goldCount: 2000,
+            redCount: 300,
+            greenCount: 400,
+            giftCount: 150,
+            explodeRadius: 65,
+            photoOrbitRadius: 25,
+            treeHeight: 70,
+            treeBaseRadius: 35,
+            sparkleCount: 140,
+            ledCount: 28
+        };
+    }
+}
+
+let CONFIG = getDeviceConfig();
 
 let scene, camera, renderer;
 let groupGold, groupRed, groupGreen, groupGift;
@@ -102,6 +139,10 @@ let handX = 0.5;
 // ==========================================
 function init3D() {
     const container = document.getElementById('canvas-container');
+    
+    // Update config based on device
+    CONFIG = getDeviceConfig();
+    
     scene = new THREE.Scene();
     scene.fog = new THREE.FogExp2(0x000000, 0.0015);
 
@@ -114,20 +155,21 @@ function init3D() {
     // Optimize renderer for device
     const isMobile = window.innerWidth < 768;
     const isSmallMobile = window.innerWidth < 480;
-    
+
     renderer = new THREE.WebGLRenderer({
         antialias: !isSmallMobile, // Disable antialiasing on small devices for performance
         alpha: false,
         powerPreference: "high-performance",
         stencil: false,
-        depth: true
+        depth: true,
+        precision: isSmallMobile ? "lowp" : "highp" // Lower precision on small mobile
     });
     renderer.setSize(window.innerWidth, window.innerHeight);
     // Limit pixel ratio for better performance on mobile
-    const maxPixelRatio = isSmallMobile ? 1.5 : (isMobile ? 2 : 3);
+    const maxPixelRatio = isSmallMobile ? 1.0 : (isMobile ? 1.5 : 3);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, maxPixelRatio));
     renderer.shadowMap.enabled = false;
-    renderer.sortObjects = true;
+    renderer.sortObjects = !isMobile; // Disable sorting on mobile for performance
     container.appendChild(renderer.domElement);
 
     groupGold = createParticleSystem('gold', CONFIG.goldCount, 2.2);
@@ -507,7 +549,7 @@ function createSnowflakeTexture() {
 
 function createSparkles() {
     const sparkleGeo = new THREE.BufferGeometry();
-    const sparkleCount = 140; // Nhiều hoa tuyết hơn
+    const sparkleCount = CONFIG.sparkleCount || 140;
     const positions = new Float32Array(sparkleCount * 3);
     const velocities = new Float32Array(sparkleCount);
     const minRadius = CONFIG.treeBaseRadius + 20; // Tránh vùng cây thông
@@ -692,9 +734,24 @@ function createGiftBoxes() {
     const baseY = -CONFIG.treeHeight / 2 - 10;
     const z = 20;
 
-    // Nằm XA cây thông
-    const leftX = [-80, -68, -56];
-    const rightX = [56, 68, 80];
+    // Giảm số lượng gift boxes trên mobile
+    const isMobile = window.innerWidth < 768;
+    const isSmallMobile = window.innerWidth < 480;
+    
+    let leftX, rightX;
+    if (isSmallMobile) {
+        // Chỉ 2 gift boxes trên mobile nhỏ
+        leftX = [-80];
+        rightX = [80];
+    } else if (isMobile) {
+        // 4 gift boxes trên mobile
+        leftX = [-80, -56];
+        rightX = [56, 80];
+    } else {
+        // 6 gift boxes trên desktop
+        leftX = [-80, -68, -56];
+        rightX = [56, 68, 80];
+    }
 
     [...leftX, ...rightX].forEach(x => {
         const box = new THREE.Mesh(boxGeo, mat);
@@ -731,7 +788,7 @@ function createLEDStrings() {
     // ===== THÔNG SỐ CHUẨN =====
     const baseY = 45;        // độ cao chuẩn
     const sagDepth = 4;      // độ võng
-    const ledCount = 28;     // số bóng mỗi dây
+    const ledCount = CONFIG.ledCount || 28;     // số bóng mỗi dây
 
     // Khoảng cách so với baseY
     const upperOffsetY = +6;   // 2 dây trên
@@ -871,8 +928,24 @@ function updateParticleGroup(group, type, targetState, speed, handRotY, time) {
     }
 }
 
-function animate() {
+// Frame skipping for mobile performance
+let lastFrameTime = 0;
+let frameSkip = 0;
+
+function animate(currentTime) {
     requestAnimationFrame(animate);
+    
+    // Frame skipping on mobile for better performance
+    const isMobileDevice = window.innerWidth < 768;
+    if (isMobileDevice) {
+        const targetFPS = 30;
+        const frameInterval = 1000 / targetFPS;
+        if (currentTime - lastFrameTime < frameInterval) {
+            return;
+        }
+        lastFrameTime = currentTime;
+    }
+    
     const time = Date.now() * 0.001;
     const speed = 0.08;
     const handRotY = (handX - 0.5) * 4.0;
@@ -900,50 +973,55 @@ function animate() {
         sparkle.geometry.attributes.position.needsUpdate = true;
     });
 
-    // Update hộp quà - xoay nhẹ và nhấp nháy
-    giftBoxes.forEach((box, i) => {
-        if (box.userData.rotationSpeed) {
-            box.rotation.y += box.userData.rotationSpeed;
-        } else {
-            box.rotation.y += 0.002;
-        }
-        box.rotation.x = Math.sin(time * 0.5 + i) * 0.05;
-        const baseY = box.userData.baseY || -CONFIG.treeHeight / 2 - 8;
-        if (!box.userData.baseY) box.userData.baseY = baseY;
-        const bobOffset = box.userData.bobOffset || 0;
-        const bobSpeed = box.userData.bobSpeed || 0.3;
-        box.position.y = baseY + Math.sin(time * bobSpeed + bobOffset) * 0.5;
-    });
-
-    // Update đèn LED - nhấp nháy 
-    ledStrings.forEach((ledString, sIdx) => {
-        ledString.group.children.forEach((led, i) => {
-            const waveSpeed = 0.8;
-            const waveHeight = 0.8;
-
-            const base = led.userData.base;
-
-            // 🌊 gợn sóng rất nhẹ
-            led.position.y =
-                base.y +
-                Math.sin(time * waveSpeed + i * 0.5 + ledString.timeOffset) * waveHeight;
-
-            // ✨ NHẤP NHÁY MỀM (slow breathing)
-            const glow =
-                0.8 +
-                0.2 *
-                Math.sin(
-                    time * 1.2 +          // 👈 chậm hơn
-                    i * 0.4 +              // 👈 lệch pha từng bóng
-                    sIdx * 1.5             // 👈 lệch giữa các dây
-                );
-
-            led.material.opacity = glow;
-
-            // ❌ bỏ scale → không giật
-            led.lookAt(camera.position);
+    // Update hộp quà - xoay nhẹ và nhấp nháy (giảm tần suất trên mobile)
+    if (!isMobileDevice || frameSkip % 2 === 0) {
+        giftBoxes.forEach((box, i) => {
+            if (box.userData.rotationSpeed) {
+                box.rotation.y += box.userData.rotationSpeed;
+            } else {
+                box.rotation.y += 0.002;
+            }
+            box.rotation.x = Math.sin(time * 0.5 + i) * 0.05;
+            const baseY = box.userData.baseY || -CONFIG.treeHeight / 2 - 8;
+            if (!box.userData.baseY) box.userData.baseY = baseY;
+            const bobOffset = box.userData.bobOffset || 0;
+            const bobSpeed = box.userData.bobSpeed || 0.3;
+            box.position.y = baseY + Math.sin(time * bobSpeed + bobOffset) * 0.5;
         });
-    });
+    }
+
+    // Update đèn LED - nhấp nháy (giảm tần suất update trên mobile)
+    if (!isMobileDevice || frameSkip % 2 === 0) {
+        ledStrings.forEach((ledString, sIdx) => {
+            ledString.group.children.forEach((led, i) => {
+                const waveSpeed = 0.8;
+                const waveHeight = 0.8;
+
+                const base = led.userData.base;
+
+                // 🌊 gợn sóng rất nhẹ
+                led.position.y =
+                    base.y +
+                    Math.sin(time * waveSpeed + i * 0.5 + ledString.timeOffset) * waveHeight;
+
+                // ✨ NHẤP NHÁY MỀM (slow breathing)
+                const glow =
+                    0.8 +
+                    0.2 *
+                    Math.sin(
+                        time * 1.2 +          // 👈 chậm hơn
+                        i * 0.4 +              // 👈 lệch pha từng bóng
+                        sIdx * 1.5             // 👈 lệch giữa các dây
+                    );
+
+                led.material.opacity = glow;
+
+                // ❌ bỏ scale → không giật
+                led.lookAt(camera.position);
+            });
+        });
+    }
+    frameSkip++;
 
 
 
@@ -1154,7 +1232,7 @@ window.addEventListener('resize', () => {
         // Update pixel ratio on resize
         const isMobile = window.innerWidth < 768;
         const isSmallMobile = window.innerWidth < 480;
-        const maxPixelRatio = isSmallMobile ? 1.5 : (isMobile ? 2 : 3);
+        const maxPixelRatio = isSmallMobile ? 1.0 : (isMobile ? 1.5 : 3);
         renderer.setPixelRatio(Math.min(window.devicePixelRatio, maxPixelRatio));
     }
 });
