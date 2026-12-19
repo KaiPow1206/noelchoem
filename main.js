@@ -978,8 +978,11 @@ function initPhotos() {
 }
 
 function updateImageCount() {
+    const count = Math.min(userImageCount, 5);
     const el = $('imageCount');
-    if (el) el.textContent = '(' + Math.min(userImageCount, 5) + '/5)';
+    if (el) el.textContent = count + '/5';
+    const btn = $('btnPickImages');
+    if (btn) btn.setAttribute('aria-label', 'Chọn ảnh từ máy (' + count + '/5)');
     updateEmptyPhotosState();
     updateSceneA11y();
 }
@@ -1865,7 +1868,7 @@ function updateSceneA11y() {
     if (appState === 'TREE') desc = 'Cây thông Noel lung linh làm từ ngàn hạt sáng.';
     else if (appState === 'EXPLODE') {
         desc = userImageCount === 0
-            ? 'Thư viện ảnh mẫu đang bay vòng quanh. Bạn có thể chọn ảnh riêng trong phần cài đặt.'
+            ? 'Thư viện ảnh mẫu đang bay vòng quanh. Bạn có thể bấm Chọn ảnh ở thanh trên để thêm ảnh riêng.'
             : 'Thư viện ảnh kỷ niệm của bạn đang bay vòng quanh.';
     }
     else if (appState === 'PHOTO') desc = 'Đang xem một tấm ảnh kỷ niệm lớn.';
@@ -2358,6 +2361,9 @@ function startExperience(camMode) {
     setInputMode('pointer');
 
     if (camMode) startCamera();
+
+    // Hiện hướng dẫn sau khi người dùng đã chọn cách trải nghiệm.
+    setTimeout(openGuide, 350);
 }
 
 function initApp() {
@@ -2411,6 +2417,7 @@ function initApp() {
 
     window.addEventListener('pagehide', cleanupAll);
     window.addEventListener('beforeunload', cleanupAll);
+
 }
 
 function cleanupAll() {
