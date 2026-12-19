@@ -46,9 +46,6 @@
         </button>
     </div>
 
-    <!-- Current input mode -->
-    <div id="mode-badge" class="hidden" role="status" aria-live="polite">Đang dùng: Chuột/cảm ứng</div>
-
     <!-- Camera preview card -->
     <section id="camera-card" class="hidden" aria-label="Camera và nhận diện bàn tay" data-state="idle">
         <div class="cam-head">
@@ -69,7 +66,7 @@
             <button id="camStop" class="cam-btn danger" type="button">Tắt camera</button>
             <button id="camRetry" class="cam-btn hidden" type="button">Thử lại camera</button>
         </div>
-        <p class="cam-privacy">Camera chỉ dùng để nhìn bàn tay thôi. Hình ảnh được xử lý ngay trên máy, không ghi lại và không gửi đi đâu; bạn tắt lúc nào cũng được. (Mã nhận diện tay tải từ CDN.)</p>
+        <p class="cam-privacy">Camera chỉ dùng để nhìn bàn tay thôi. Hình ảnh được xử lý ngay trên máy, không ghi lại và không gửi đi đâu; bạn tắt lúc nào cũng được.</p>
     </section>
 
     <!-- Camera preview card -->
@@ -99,7 +96,7 @@
             <button id="btnGuide" class="wide ghost" type="button">Hướng dẫn điều khiển</button>
         </div>
 
-        <p class="settings-note">Camera chỉ bật khi bạn đồng ý. Khi bật, mã nhận diện tay được tải từ CDN còn hình ảnh camera thì xử lý ngay trên máy, không ghi hình và không gửi đi đâu; bạn tắt lúc nào cũng được. Không dùng camera vẫn chơi bình thường bằng chuột hoặc cảm ứng.</p>
+        <p class="settings-note">Camera chỉ bật khi bạn đồng ý. Hình ảnh camera được xử lý ngay trên máy, không ghi hình và không gửi đi đâu; bạn tắt lúc nào cũng được.</p>
     </aside>
 
     <!-- Intro -->
@@ -216,12 +213,12 @@
                 <button id="btnStartCam" type="button" class="intro-choice primary">
                     <span class="choice-ico" aria-hidden="true">📷</span>
                     <span class="choice-title">Dùng camera</span>
-                    <small class="choice-desc">Điều khiển bằng cử chỉ tay. Camera chỉ dùng để nhận diện bàn tay thôi, không ghi hình và tắt lúc nào cũng được.</small>
+                    <small class="choice-desc">Điều khiển bằng cử chỉ tay. Camera chỉ dùng để nhận diện bàn tay, không ghi hình và có tắt.</small>
                 </button>
                 <button id="btnStartNoCam" type="button" class="intro-choice ghost">
                     <span class="choice-ico" aria-hidden="true">🖱️</span>
                     <span class="choice-title">Không dùng camera</span>
-                    <small class="choice-desc">Không cần bật camera. Cứ dùng chuột hoặc cảm ứng: nhấp để đổi cảnh, kéo để xoay, cuộn hoặc chụm hai ngón để phóng to.</small>
+                    <small class="choice-desc">Không cần bật camera. Chạm để đổi cảnh, kéo để xoay, cuộn hoặc chụm hai ngón để phóng to.</small>
                 </button>
             </div>
         </div>
@@ -272,18 +269,17 @@
                 </div>
             </div>
 
-            <p class="guide-note">Muốn điều khiển bằng tay thì bật camera ở nút phía trên nhé. Xòe tay để mở thư viện ảnh, chụm ngón để chọn hoặc phóng ảnh, nắm tay để quay về cây thông.</p>
+            <p class="guide-note">Muốn điều khiển bằng tay thì bật camera ở nút phía trên nhé.</p>
             <button id="guideOk" class="wide" type="button">Đã hiểu</button>
         </div>
     </div>
 
-    <!-- Transient hint + toast -->
-    <div id="hint" class="hidden"></div>
-    <div id="toast" class="hidden" role="status" aria-live="polite"></div>
+    <!-- Top guidance hint -->
+    <div id="hint" class="hidden" role="status" aria-live="polite"></div>
 
     <input type="file" id="imageInput" accept="image/jpeg,image/png,image/webp" multiple hidden>
 
-    <div id="credit">Made with ✨ for you</div>
+    <div id="credit">Làm riêng cho em ✨</div>
 
     <script src="main.js"></script>
 </body>

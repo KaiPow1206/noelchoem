@@ -291,6 +291,8 @@ body {
 #cam-title {
     flex: 1 1 auto;
     min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
     font-size: 12px;
     font-weight: 600;
     color: #fff3d6;
@@ -334,10 +336,12 @@ body {
     inset: 0;
     display: grid;
     place-items: center;
-    padding: 12px;
+    overflow: hidden;
+    padding: 10px;
     text-align: center;
-    font-size: 11.5px;
-    color: rgba(255, 255, 255, 0.55);
+    font-size: 11px;
+    line-height: 1.45;
+    color: rgba(255, 255, 255, 0.62);
     background: radial-gradient(circle at 50% 40%, #150c26, #05030b);
 }
 
@@ -610,12 +614,13 @@ body {
 .intro-card {
     position: relative;
     z-index: 2;
-    width: min(560px, 100%);
-    max-height: calc(100dvh - 32px);
+    width: min(620px, 100%);
+    max-height: calc(100dvh - 32px - var(--safe-top) - var(--safe-bottom));
     overflow-y: auto;
-    padding: clamp(20px, 4.5vw, 40px) clamp(18px, 4.5vw, 48px);
+    scrollbar-width: none;
+    padding: clamp(24px, 4vw, 42px) clamp(20px, 4vw, 44px);
     text-align: center;
-    border-radius: 30px;
+    border-radius: 28px;
     background: linear-gradient(158deg, rgba(38, 27, 62, 0.74) 0%, rgba(12, 8, 24, 0.82) 100%);
     border: 1px solid rgba(255, 255, 255, 0.12);
     box-shadow:
@@ -627,9 +632,13 @@ body {
     animation: cardRise 0.9s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
+.intro-card::-webkit-scrollbar {
+    display: none;
+}
+
 @media (max-height: 700px) {
     .intro-card { padding: 20px 24px; }
-    .intro-emblem { margin-bottom: 10px; width: 80px; height: 80px; }
+    .intro-emblem { margin-bottom: 10px; width: 78px; height: 78px; }
     .intro-sub { display: none; }
     .intro-actions { margin-top: 18px; }
 }
@@ -727,10 +736,11 @@ body {
 #intro h1 {
     margin: 0;
     font-family: var(--font-display);
-    font-size: clamp(2.7rem, 9vw, 5.2rem);
+    font-size: clamp(1.9rem, 11vw, 4.4rem);
     font-weight: 800;
-    line-height: 1.04;
+    line-height: 1.05;
     letter-spacing: 0.01em;
+    white-space: nowrap;
     background: linear-gradient(180deg, #fffaf0 0%, #ffe6a8 30%, #ffd977 52%, #ff9f4a 76%, #ff6fae 100%);
     -webkit-background-clip: text;
     background-clip: text;
@@ -751,28 +761,30 @@ body {
 .intro-actions {
     margin-top: 26px;
     display: flex;
+    flex-wrap: wrap;
     justify-content: center;
+    align-items: stretch;
     gap: 12px;
-}
-
-@media (max-width: 600px) {
-    .intro-actions { flex-direction: column; gap: 10px; }
 }
 
 .intro-choice {
     display: flex;
     flex-direction: column;
     align-items: center;
+    justify-content: flex-start;
     gap: 6px;
-    width: 220px;
-    padding: 18px;
+    flex: 1 1 210px;
+    width: auto;
+    max-width: 246px;
+    min-width: 0;
+    padding: 18px 16px;
     border-radius: 20px;
     cursor: pointer;
     border: 1px solid rgba(255, 255, 255, 0.1);
     background: rgba(255, 255, 255, 0.05);
     color: var(--ink);
     text-align: center;
-    transition: transform 0.2s, background 0.2s;
+    transition: transform 0.2s, background 0.2s, border-color 0.2s;
 }
 
 .intro-choice.primary {
@@ -780,14 +792,41 @@ body {
     border-color: rgba(255, 217, 119, 0.3);
 }
 
+.intro-choice.ghost {
+    background: rgba(255, 255, 255, 0.035);
+}
+
 .intro-choice:hover {
     background: rgba(255, 255, 255, 0.1);
+    border-color: rgba(255, 217, 119, 0.4);
     transform: translateY(-2px);
 }
 
-.choice-ico { font-size: 24px; }
-.choice-title { font-weight: 700; font-size: 15px; }
-.choice-desc { font-size: 11px; opacity: 0.7; line-height: 1.4; }
+.intro-choice:active {
+    transform: scale(0.98);
+}
+
+.choice-ico { font-size: 24px; line-height: 1.1; }
+.choice-title { font-weight: 700; font-size: 15.5px; }
+.choice-desc {
+    font-size: 11.5px;
+    line-height: 1.5;
+    color: rgba(255, 255, 255, 0.68);
+}
+
+@media (max-width: 600px) {
+    .intro-actions {
+        flex-direction: column;
+        align-items: center;
+        gap: 10px;
+    }
+
+    .intro-choice {
+        flex: 0 0 auto;
+        width: 100%;
+        max-width: 340px;
+    }
+}
 
 #btnStart {
     position: relative;
@@ -992,52 +1031,38 @@ body {
     color: rgba(255, 255, 255, 0.45);
 }
 
-/* ---------- Hint & toast ---------- */
+/* ---------- Top guidance hint ---------- */
 
 #hint {
     position: fixed;
+    top: calc(16px + var(--safe-top));
     left: 50%;
-    bottom: calc(26px + var(--safe-bottom));
     transform: translateX(-50%);
-    z-index: 45;
-    padding: 9px 18px;
-    border-radius: 999px;
-    font-size: 12px;
-    letter-spacing: 0.02em;
-    color: rgba(255, 255, 255, 0.72);
-    background: rgba(10, 6, 20, 0.55);
-    border: 1px solid var(--stroke-soft);
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
+    z-index: 75;
+    width: max-content;
+    max-width: min(560px, calc(100vw - 440px));
+    padding: 10px 18px;
+    border-radius: 16px;
+    font-size: 12.5px;
+    font-weight: 500;
+    line-height: 1.5;
+    letter-spacing: 0.01em;
+    text-align: center;
+    color: #fff4da;
+    background: rgba(18, 11, 34, 0.88);
+    border: 1px solid rgba(255, 217, 119, 0.26);
+    box-shadow: 0 14px 38px rgba(0, 0, 0, 0.42);
+    backdrop-filter: blur(16px) saturate(140%);
+    -webkit-backdrop-filter: blur(16px) saturate(140%);
     pointer-events: none;
-    white-space: nowrap;
-    animation: hintIn 0.6s cubic-bezier(0.22, 1, 0.36, 1) both;
-    transition: opacity 0.6s ease;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    animation: hintIn 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+    transition: opacity 0.55s ease;
 }
 
 #hint.fade {
     opacity: 0;
-}
-
-#toast {
-    position: fixed;
-    left: 50%;
-    top: calc(80px + var(--safe-top));
-    transform: translateX(-50%);
-    z-index: 130;
-    max-width: min(380px, calc(100vw - 40px));
-    padding: 11px 18px;
-    border-radius: 14px;
-    font-size: 12.5px;
-    line-height: 1.5;
-    text-align: center;
-    color: #fff5da;
-    background: rgba(26, 18, 44, 0.94);
-    border: 1px solid rgba(255, 217, 119, 0.28);
-    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5);
-    backdrop-filter: blur(16px);
-    -webkit-backdrop-filter: blur(16px);
-    animation: toastIn 0.3s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 /* ---------- Credit ---------- */
@@ -1056,32 +1081,14 @@ body {
     text-shadow: 0 1px 2px rgba(0,0,0,0.5);
 }
 
-/* ---------- Mode Badge ---------- */
-#mode-badge {
-    position: fixed;
-    top: calc(16px + var(--safe-top));
-    left: 50%;
-    transform: translateX(-50%);
-    z-index: 45;
-    padding: 6px 12px;
-    border-radius: 999px;
-    font-size: 11px;
-    font-weight: 600;
-    color: var(--gold);
-    background: rgba(0, 0, 0, 0.4);
-    backdrop-filter: blur(8px);
-    border: 1px solid rgba(255, 217, 119, 0.2);
-    pointer-events: none;
-    animation: fadeDown 0.4s ease both;
-}
-
 /* ---------- Camera card states ---------- */
 #camera-card[data-state="error"] { border-color: rgba(255, 82, 82, 0.5); }
 #camera-card[data-state="error"] .cam-dot { background: #ff5252; box-shadow: 0 0 8px #ff5252; }
+#camera-card[data-state="error"] .cam-bar { display: none; }
 .cam-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 10px; background: rgba(0,0,0,0.2); }
 .cam-btn { padding: 6px; border-radius: 8px; border: 1px solid var(--stroke); background: var(--glass); color: var(--ink); font-size: 11px; cursor: pointer; }
 .cam-btn.danger { border-color: rgba(255, 82, 82, 0.4); color: #ff8e8e; }
-.cam-privacy { padding: 8px 10px; font-size: 9px; line-height: 1.4; color: rgba(255,255,255,0.3); border-top: 1px solid var(--stroke-soft); }
+.cam-privacy { margin: 0; padding: 8px 10px; font-size: 9.5px; line-height: 1.45; color: rgba(255,255,255,0.4); border-top: 1px solid var(--stroke-soft); }
 
 /* ---------- Animations ---------- */
 
@@ -1105,13 +1112,8 @@ body {
     to { opacity: 1; transform: translateY(0) scale(1); }
 }
 
-@keyframes toastIn {
-    from { opacity: 0; transform: translate(-50%, -8px); }
-    to { opacity: 1; transform: translate(-50%, 0); }
-}
-
 @keyframes hintIn {
-    from { opacity: 0; transform: translate(-50%, 12px); }
+    from { opacity: 0; transform: translate(-50%, -10px); }
     to { opacity: 1; transform: translate(-50%, 0); }
 }
 
@@ -1148,14 +1150,7 @@ body {
 
     .brand-copy strong {
         font-size: 14px;
-    }
-
-    .brand-copy small {
-        font-size: 10.5px;
-        max-width: 46vw;
         white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
     }
 
     #top-actions {
@@ -1175,85 +1170,115 @@ body {
         border-radius: 12px;
     }
 
-    #camera-card {
+    #hint {
         top: calc(62px + var(--safe-top));
+        max-width: min(560px, calc(100vw - 24px));
+        padding: 9px 14px;
+        border-radius: 14px;
+        font-size: 11.5px;
+    }
+
+    #camera-card {
+        top: auto;
+        bottom: calc(34px + var(--safe-bottom));
         right: calc(12px + var(--safe-right));
-        width: 136px;
-        border-radius: 15px;
+        width: 200px;
+        max-width: calc(100vw - 24px);
+        max-height: calc(100dvh - 150px - var(--safe-top) - var(--safe-bottom));
+        border-radius: 16px;
     }
 
     #settings {
         top: auto;
-        right: 10px;
-        left: 10px;
-        bottom: calc(10px + var(--safe-bottom));
-        width: auto;
-        max-height: 74dvh;
+        left: 0;
+        right: 0;
+        bottom: calc(12px + var(--safe-bottom));
+        margin-inline: auto;
+        width: min(420px, calc(100vw - 24px));
+        max-height: min(74dvh, calc(100dvh - 24px - var(--safe-top) - var(--safe-bottom)));
         border-radius: 22px;
     }
 
+    .modal {
+        padding: 12px;
+    }
+
+    .modal-card {
+        padding: 22px 16px;
+        border-radius: 22px;
+        max-height: calc(100dvh - 24px - var(--safe-top) - var(--safe-bottom));
+    }
+
+    .modal-card h2 {
+        font-size: 20px;
+        padding-right: 34px;
+    }
+
     .guide-grid {
-        grid-template-columns: 1fr;
-    }
-
-    #hint {
-        bottom: calc(18px + var(--safe-bottom));
-        font-size: 11px;
-        padding: 8px 14px;
-        max-width: calc(100vw - 32px);
-        overflow: hidden;
-        text-overflow: ellipsis;
-    }
-
-    #toast {
-        top: calc(64px + var(--safe-top));
-    }
-
-    .intro-card {
-        padding: 28px 22px 26px;
-        border-radius: 24px;
-    }
-
-    .intro-emblem {
-        width: clamp(80px, 22vw, 98px);
-        height: clamp(80px, 22vw, 98px);
-        margin-bottom: 12px;
-    }
-
-    .intro-pills {
-        margin-top: 18px;
         gap: 6px;
     }
 
-    .intro-pills span {
-        padding: 6px 10px;
-        font-size: 10px;
+    .guide-item {
+        gap: 8px;
+        padding: 9px 10px;
     }
 
-    #btnStart {
-        padding: 13px 34px;
+    .guide-item strong {
+        font-size: 12px;
+    }
+
+    .guide-item small {
+        font-size: 10.5px;
+    }
+
+    .guide-note {
+        margin: 12px 0;
+        font-size: 11.5px;
+    }
+
+    .intro-card {
+        padding: 24px 18px 22px;
+        border-radius: 24px;
+        max-height: calc(100dvh - 24px - var(--safe-top) - var(--safe-bottom));
+    }
+
+    .intro-emblem {
+        width: clamp(78px, 21vw, 96px);
+        height: clamp(78px, 21vw, 96px);
+        margin-bottom: 12px;
+    }
+
+    #intro h1 {
+        font-size: clamp(1.85rem, 11.5vw, 3.6rem);
+    }
+
+    .intro-actions {
+        margin-top: 20px;
     }
 }
 
-@media (max-width: 380px) {
-    .brand-copy small {
+@media (max-width: 420px) {
+    .brand-copy strong {
+        font-size: 13px;
+    }
+
+    .pill {
+        gap: 7px;
+        padding: 8px 10px;
+    }
+}
+
+@media (max-width: 340px) {
+    .brand-copy {
         display: none;
     }
-
-    #camera-card {
-        width: 118px;
-    }
 }
 
-/* Landscape phones: keep UI out of the way */
+/* Landscape phones: keep UI compact and centered */
 @media (max-height: 480px) and (orientation: landscape) {
     #brand {
         top: calc(8px + var(--safe-top));
         left: calc(10px + var(--safe-left));
-    }
-
-    .brand-copy small {
-        display: none;
     }
 
     #top-actions {
@@ -1261,9 +1286,21 @@ body {
         right: calc(10px + var(--safe-right));
     }
 
+    #hint {
+        top: calc(10px + var(--safe-top));
+        max-width: min(340px, calc(100vw - 360px));
+        padding: 7px 12px;
+        border-radius: 12px;
+        font-size: 11px;
+        line-height: 1.4;
+    }
+
     #camera-card {
-        top: calc(56px + var(--safe-top));
-        width: 120px;
+        top: auto;
+        bottom: calc(18px + var(--safe-bottom));
+        right: calc(10px + var(--safe-right));
+        width: 146px;
+        max-height: calc(100dvh - 92px - var(--safe-top) - var(--safe-bottom));
     }
 
     #settings {
@@ -1272,23 +1309,24 @@ body {
         max-height: none;
     }
 
-    #intro h1 {
-        font-size: clamp(2rem, 7vh, 3rem);
+    #intro {
+        padding: 10px 16px;
     }
 
     .intro-card {
-        padding: 14px 26px 12px;
-        border-radius: 22px;
+        padding: 12px 22px;
+        border-radius: 20px;
+        max-height: calc(100dvh - 16px - var(--safe-top) - var(--safe-bottom));
     }
 
     .intro-emblem {
-        width: 62px;
-        height: 62px;
-        margin-bottom: 6px;
+        width: 52px;
+        height: 52px;
+        margin-bottom: 4px;
     }
 
     .intro-kicker {
-        margin-bottom: 6px;
+        margin-bottom: 4px;
     }
 
     .intro-sub,
@@ -1296,12 +1334,38 @@ body {
         display: none;
     }
 
-    .intro-actions {
-        margin-top: 14px;
+    #intro h1 {
+        font-size: clamp(1.75rem, 7vh, 2.6rem);
     }
 
-    #hint {
-        bottom: calc(10px + var(--safe-bottom));
+    .intro-actions {
+        flex-direction: row;
+        flex-wrap: nowrap;
+        align-items: stretch;
+        gap: 8px;
+        margin-top: 10px;
+    }
+
+    .intro-choice {
+        flex: 1 1 0;
+        width: auto;
+        max-width: none;
+        gap: 3px;
+        padding: 9px 10px;
+        border-radius: 14px;
+    }
+
+    .choice-ico {
+        font-size: 18px;
+    }
+
+    .choice-title {
+        font-size: 13px;
+    }
+
+    .choice-desc {
+        font-size: 10px;
+        line-height: 1.35;
     }
 }
 

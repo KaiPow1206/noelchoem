@@ -169,36 +169,29 @@ const perf = {
 
 /* ---------------- UI helpers ---------------- */
 
-let toastTimer = 0;
 let hintTimer = 0;
+let hintFadeTimer = 0;
 
-function showToast(message, ms = 2400) {
-    const el = $('toast');
-    if (!el) return;
-    el.textContent = message;
-    el.classList.remove('hidden');
-    clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => el.classList.add('hidden'), ms);
-}
-
-function showHint(message, ms = 6500) {
+function showHint(message, ms = 5200) {
     const el = $('hint');
-    if (!el) return;
+    if (!el || !message) return;
     el.textContent = message;
     el.classList.remove('hidden', 'fade');
     clearTimeout(hintTimer);
+    clearTimeout(hintFadeTimer);
     hintTimer = setTimeout(() => {
         el.classList.add('fade');
-        setTimeout(() => el.classList.add('hidden'), 700);
+        hintFadeTimer = setTimeout(() => el.classList.add('hidden'), 550);
     }, ms);
 }
 
 function hideHint() {
     const el = $('hint');
-    if (!el) return;
+    if (!el || el.classList.contains('hidden')) return;
     clearTimeout(hintTimer);
+    clearTimeout(hintFadeTimer);
     el.classList.add('fade');
-    setTimeout(() => el.classList.add('hidden'), 700);
+    hintFadeTimer = setTimeout(() => el.classList.add('hidden'), 550);
 }
 
 /* ---------------- App state ---------------- */
@@ -868,7 +861,7 @@ function initScene() {
     updateSceneA11y();
     ctx = cvs.getContext('2d', { alpha: false });
     if (!ctx) {
-        showToast('Trình duyệt không hỗ trợ Canvas 2D.');
+        showHint('Trình duyệt này chưa hỗ trợ Canvas 2D. Bạn thử mở bằng Chrome hoặc Edge nhé.', 7000);
         return false;
     }
 
@@ -1059,9 +1052,9 @@ async function handleImageFiles(fileList) {
         updateEmptyPhotosState();
         updateSceneA11y();
         setSceneState('EXPLODE', 'input');
-        showToast('Đã thêm ' + canvases.length + ' ảnh · Chạm vào ảnh để xem lớn');
+        showHint('Đã thêm ' + canvases.length + ' ảnh. Chọn một ảnh để xem lớn nhé.', 5200);
     } catch (e) {
-        showToast('Không đọc được ảnh. Hãy chọn JPG, PNG hoặc WEBP nhé.');
+        showHint('Mình chưa đọc được ảnh này. Bạn chọn ảnh JPG, PNG hoặc WEBP giúp mình nhé.', 5600);
     }
 }
 
@@ -1077,7 +1070,6 @@ function setSceneState(next, source = 'system') {
     prevState = appState;
     appState = next;
     if (next === 'TREE') view.targetZoom = 1;
-    if (source === 'gesture') hideHint();
     updateEmptyPhotosState();
     updateSceneA11y();
 }
@@ -1087,6 +1079,7 @@ function cycleScene(direction = 1) {
     const i = states.indexOf(appState);
     const cur = i < 0 ? 1 : i;
     setSceneState(states[(cur + direction + states.length) % states.length], 'input');
+    showHint(sceneTip(appState), 4800);
 }
 
 function drawSpriteCentered(sprite, x, y, w, h, alpha = 1, rot = 0) {
@@ -1702,9 +1695,7 @@ function handleTap(x, y) {
     if (!sceneBuilt) return;
     if (appState === 'PHOTO') {
         setSceneState('EXPLODE', 'input');
-        return;
-    }
-    if (appState === 'EXPLODE') {
+    } else if (appState === 'EXPLODE') {
         const idx = pickPhoto2D(x, y);
         if (idx >= 0) {
             selectedIndex = idx;
@@ -1712,13 +1703,12 @@ function handleTap(x, y) {
         } else {
             setSceneState('HEART', 'input');
         }
-        return;
-    }
-    if (appState === 'HEART') {
+    } else if (appState === 'HEART') {
         setSceneState('TREE', 'input');
-        return;
+    } else {
+        setSceneState('EXPLODE', 'input');
     }
-    setSceneState('EXPLODE', 'input');
+    showHint(sceneTip(appState), 4800);
 }
 
 function resetView() {
@@ -1726,7 +1716,7 @@ function resetView() {
     view.targetZoom = 1;
     view.targetRotY = 0;
     view.targetRotX = 0;
-    showToast('Đã trở về cây thông');
+    showHint('Đã trở về cây thông Noel.', 3600);
 }
 
 /* ---------------- Camera & hand tracking ---------------- */
@@ -1829,11 +1819,6 @@ function setCamStatus(text) {
 
 function setInputMode(mode) {
     inputMode = mode;
-    const badge = $('mode-badge');
-    if (badge) {
-        badge.textContent = mode === 'camera' ? 'Đang dùng: Camera' : 'Đang dùng: Chuột/cảm ứng';
-        badge.classList.remove('hidden');
-    }
     updateHint();
     updateSceneA11y();
 }
@@ -1842,17 +1827,31 @@ function isTouchDevice() {
     return DEVICE.isTouch || !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
 }
 
+function pointerHintText() {
+    return isTouchDevice()
+        ? 'Vuốt để xoay · Chạm để đổi cảnh · Chụm hai ngón để zoom'
+        : 'Kéo để xoay · Nhấp để đổi cảnh · Cuộn để zoom';
+}
+
+function sceneTip(state) {
+    const touch = isTouchDevice();
+    const tap = touch ? 'Chạm' : 'Nhấp';
+    if (state === 'EXPLODE') return 'Chọn một ảnh để xem lớn nhé · ' + tap + ' 2 lần để về cây thông.';
+    if (state === 'PHOTO') return tap + ' lần nữa để quay lại thư viện ảnh nhé.';
+    if (state === 'HEART') return tap + ' để về cây thông Noel nhé.';
+    if (state === 'TREE') {
+        return tap + ' để mở thư viện ảnh · ' +
+            (touch ? 'Vuốt để xoay · Chụm hai ngón để zoom.' : 'Kéo để xoay · Cuộn để zoom.');
+    }
+    return '';
+}
+
 function updateHint() {
     if (!appStarted) return;
-    const isTouch = isTouchDevice();
-    const isCam = inputMode === 'camera';
-    let msg = '';
-    if (isCam) {
-        msg = 'Giơ tay vào khung nhé: xòe tay mở thư viện ảnh, chụm ngón chọn ảnh, nắm tay về cây thông.';
-    } else {
-        msg = isTouch ? 'Vuốt để xoay · Chạm để đổi cảnh · Chụm 2 ngón để zoom' : 'Kéo để xoay · Nhấp để đổi cảnh · Cuộn để zoom';
-    }
-    showHint(msg, 7500);
+    const msg = inputMode === 'camera'
+        ? 'Camera đã bật. Giơ tay vào khung nhé: xòe tay mở thư viện ảnh, chụm ngón chọn ảnh, nắm tay về cây thông.'
+        : pointerHintText();
+    showHint(msg, 7000);
 }
 
 function updateEmptyPhotosState() {
@@ -1888,8 +1887,7 @@ function updateCameraSwitch(on) {
 async function startCamera() {
     if (cam.running || cam.starting) return;
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-        showToast('Trình duyệt của bạn chưa hỗ trợ camera, mình dùng chuột hoặc cảm ứng nhé.');
-        handleCamFailure();
+        handleCamFailure({ name: 'NotSupportedError' });
         return;
     }
     cam.starting = true;
@@ -1943,10 +1941,9 @@ async function startCamera() {
         setCamStatus('Chưa thấy tay');
         setInputMode('camera');
         updateCameraSwitch(true);
-        if (window.innerWidth <= 600) setCamCollapsed(true);
+        if (window.innerWidth <= 760) setCamCollapsed(true);
         else setCamCollapsed(false);
         scheduleNextTrack();
-        showToast('Camera bật rồi nhé! Giơ tay vào khung là chơi được liền.');
     } catch (err) {
         const cancelled = cam.cancel || (err && err.message === 'cancelled');
         cam.starting = false;
@@ -1965,7 +1962,7 @@ async function startCamera() {
 
 function handleCamFailure(err) {
     setInputMode('pointer');
-    setCamTitle('Không bật được camera');
+    setCamTitle('Camera chưa bật');
     setCamCollapsed(false);
     if (cam.card) {
         cam.card.classList.remove('hidden');
@@ -1973,7 +1970,9 @@ function handleCamFailure(err) {
     }
     const name = err && err.name;
     let msg = 'Tiếc quá, mình không bật được camera.';
-    if (name === 'NotAllowedError' || name === 'PermissionDeniedError') {
+    if (name === 'NotSupportedError') {
+        msg = 'Trình duyệt này chưa hỗ trợ camera.';
+    } else if (name === 'NotAllowedError' || name === 'PermissionDeniedError') {
         msg = 'Bạn chưa cho phép mình dùng camera.';
     } else if (name === 'NotFoundError' || name === 'DevicesNotFoundError' || name === 'OverconstrainedError') {
         msg = 'Máy này không tìm thấy camera.';
@@ -1982,15 +1981,16 @@ function handleCamFailure(err) {
     } else if (err && (err.message === 'script-load' || err.message === 'hands-missing')) {
         msg = 'Mình chưa tải được bộ nhận diện bàn tay.';
     }
+    const next = 'Bạn vẫn chơi tiếp bình thường nhé, hoặc bấm "Thử lại camera" sau.';
     setCamStatus(msg);
     if (cam.idle) {
-        cam.idle.textContent = msg + ' Không sao đâu, mình chuyển sang dùng chuột hoặc cảm ứng nhé.';
+        cam.idle.textContent = msg;
         cam.idle.classList.remove('hidden');
     }
     setElHidden('camStop', true);
     setElHidden('camRetry', false);
     if (cam.ctx && cam.canvas) cam.ctx.clearRect(0, 0, cam.canvas.width, cam.canvas.height);
-    showToast(msg + ' Bạn cứ dùng chuột hoặc cảm ứng bình thường nhé.');
+    showHint(msg + ' ' + next, 6500);
     const retry = $('camRetry');
     if (retry) {
         try { retry.focus({ preventScroll: true }); } catch (e) { /* ignore */ }
@@ -2038,7 +2038,7 @@ function stopCamera() {
     if (cam.idle) cam.idle.classList.add('hidden');
     if (cam.ctx && cam.canvas) cam.ctx.clearRect(0, 0, cam.canvas.width, cam.canvas.height);
     setInputMode('pointer');
-    if (wasOn) showToast('Tắt camera rồi nhé! Giờ bạn dùng chuột hoặc cảm ứng bình thường.');
+    if (wasOn) showHint('Camera đã tắt. ' + pointerHintText(), 5200);
 }
 
 function toggleCamera() {
@@ -2201,10 +2201,10 @@ function recognizeGestures(hands) {
                 }
                 selectedIndex = idx >= 0 ? idx : 0;
                 setSceneState('PHOTO', 'gesture');
-                showToast('🤏 Mở ảnh lớn nhé.');
+                showHint('🤏 Mở ảnh lớn rồi. Chạm lần nữa hoặc chụm ngón để quay lại thư viện nhé.', 4500);
             } else {
                 setSceneState('EXPLODE', 'gesture');
-                showToast('🤏 Quay lại thư viện ảnh nhé.');
+                showHint('🤏 Quay lại thư viện ảnh rồi. Chụm ngón để chọn ảnh nhé.', 4500);
             }
             return;
         }
@@ -2226,17 +2226,17 @@ function recognizeGestures(hands) {
         gesture.held = true;
         gesture.lastFire = now;
         setSceneState('TREE', 'gesture');
-        showToast('✊ Về cây thông nhé!');
+        showHint('✊ Về cây thông rồi. Xòe tay để mở thư viện ảnh nhé.', 4500);
     } else if (candidate === 'OPEN') {
         gesture.held = true;
         gesture.lastFire = now;
         setSceneState('EXPLODE', 'gesture');
-        showToast('🖐️ Mở thư viện ảnh cho bạn đây.');
+        showHint('🖐️ Thư viện ảnh đây. Chụm ngón để chọn ảnh, nắm tay để về cây thông nhé.', 4800);
     } else if (candidate === 'HEART') {
         gesture.held = true;
         gesture.lastFire = now;
         setSceneState('HEART', 'gesture');
-        showToast('🫶 Gửi bạn một trái tim!');
+        showHint('🫶 Một trái tim gửi bạn. Nắm tay để về cây thông nhé.', 4500);
     }
 }
 
@@ -2291,7 +2291,7 @@ function toggleSound() {
     store.set('noel.sound', SETTINGS.sound ? '1' : '0');
     audio.toggle(SETTINGS.sound);
     syncSoundSwitch();
-    showToast(SETTINGS.sound ? '🔊 Đã bật âm thanh' : '🔇 Đã tắt âm thanh');
+    showHint(SETTINGS.sound ? '🔊 Đã bật âm thanh' : '🔇 Đã tắt âm thanh', 3000);
 }
 
 function syncFullscreenBtn() {
@@ -2306,7 +2306,7 @@ function toggleFullscreen() {
     const el = document.documentElement;
     if (!document.fullscreenElement) {
         const req = el.requestFullscreen || el.webkitRequestFullscreen;
-        if (req) req.call(el).catch(() => showToast('Trình duyệt không cho phép toàn màn hình.'));
+        if (req) req.call(el).catch(() => showHint('Trình duyệt không cho bật toàn màn hình. Bạn thử phím F11 nhé.', 4800));
     } else {
         const exit = document.exitFullscreen || document.webkitExitFullscreen;
         if (exit) exit.call(document);
@@ -2341,7 +2341,7 @@ function startExperience(camMode) {
 
     preset = resolvePreset();
     if (!initScene()) {
-        showToast('Không khởi tạo được cảnh Noel.');
+        showHint('Không khởi tạo được cảnh Noel. Bạn tải lại trang giúp mình nhé.', 6500);
         return;
     }
 
