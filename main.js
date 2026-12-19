@@ -207,6 +207,7 @@ let appStarted = false;
 let sceneBuilt = false;
 let rafId = 0;
 let lastT = 0;
+let inputMode = 'pointer';
 
 let cvs = null;
 let ctx = null;
@@ -860,8 +861,11 @@ function initScene() {
     if (!container) return false;
     cvs = document.createElement('canvas');
     cvs.id = 'scene-canvas';
-    cvs.setAttribute('aria-hidden', 'true');
+    cvs.setAttribute('role', 'img');
+    cvs.setAttribute('aria-label', 'Cây thông Noel lung linh làm từ hạt sáng.');
+    cvs.textContent = 'Cảnh Giáng Sinh tương tác bằng hạt sáng.';
     container.appendChild(cvs);
+    updateSceneA11y();
     ctx = cvs.getContext('2d', { alpha: false });
     if (!ctx) {
         showToast('Trình duyệt không hỗ trợ Canvas 2D.');
@@ -976,12 +980,15 @@ function initPhotos() {
         photos.push(photo);
         loadDefaultPhoto(photo, DEFAULT_IMAGES[i]);
     }
+    userImageCount = 0;
     updateImageCount();
 }
 
 function updateImageCount() {
     const el = $('imageCount');
     if (el) el.textContent = '(' + Math.min(userImageCount, 5) + '/5)';
+    updateEmptyPhotosState();
+    updateSceneA11y();
 }
 
 function fileToUserCanvas(file) {
@@ -1022,21 +1029,35 @@ async function handleImageFiles(fileList) {
     if (!files.length) return;
     try {
         const canvases = await Promise.all(files.map(fileToUserCanvas));
-        canvases.forEach((canvas, i) => {
+        for (let i = 0; i < photos.length; i++) {
             const photo = photos[i];
-            if (!photo) return;
+            const canvas = canvases[i];
             const old = photo.source;
             if (photo.owned && old && old !== canvas) {
                 old.width = 1;
                 old.height = 1;
             }
-            photo.source = canvas;
-            photo.owned = true;
-            photo.userSelected = true;
-            photo.aspect = canvas.width / canvas.height;
-        });
-        userImageCount = Math.min(5, Math.max(userImageCount, canvases.length));
+            if (canvas) {
+                photo.source = canvas;
+                photo.owned = true;
+                photo.userSelected = true;
+                photo.aspect = canvas.width / canvas.height;
+            } else {
+                photo.source = makePhotoPlaceholder(i);
+                photo.owned = true;
+                photo.userSelected = false;
+                photo.aspect = 4 / 3;
+            }
+            photo.alpha = 0;
+            photo.sw = 10;
+            photo.sh = 10;
+            photo.depth = 0;
+        }
+        userImageCount = canvases.length;
+        selectedIndex = 0;
         updateImageCount();
+        updateEmptyPhotosState();
+        updateSceneA11y();
         setSceneState('EXPLODE', 'input');
         showToast('Đã thêm ' + canvases.length + ' ảnh · Chạm vào ảnh để xem lớn');
     } catch (e) {
@@ -1048,11 +1069,17 @@ async function handleImageFiles(fileList) {
 
 function setSceneState(next, source = 'system') {
     if (!['TREE', 'HEART', 'EXPLODE', 'PHOTO'].includes(next)) return;
-    if (next === appState && source !== 'reset') return;
+    if (next === appState && source !== 'reset') {
+        updateEmptyPhotosState();
+        updateSceneA11y();
+        return;
+    }
     prevState = appState;
     appState = next;
     if (next === 'TREE') view.targetZoom = 1;
     if (source === 'gesture') hideHint();
+    updateEmptyPhotosState();
+    updateSceneA11y();
 }
 
 function cycleScene(direction = 1) {
@@ -1390,18 +1417,23 @@ function updateAndRender(now) {
     const kPhoto = 1 - Math.exp(-8 * dt);
     const nPhotos = photos.length;
     const isPortrait = H > W;
+    // No user uploads yet? Show the default gallery so the scene never feels empty.
+    const usingDefaultGallery = userImageCount === 0;
+    const activePhotos = photos.filter((p) => usingDefaultGallery || p.userSelected);
+    const nActive = activePhotos.length;
 
     for (let i = 0; i < nPhotos; i++) {
         const ph = photos[i];
-        if (!showPhotos) {
+        if (!showPhotos || !(usingDefaultGallery || ph.userSelected)) {
             ph.alpha += (0 - ph.alpha) * kPhoto;
             ph.sw += (10 - ph.sw) * kPhoto;
             ph.sh += (10 - ph.sh) * kPhoto;
             continue;
         }
 
+        const activeIdx = activePhotos.indexOf(ph);
         if (appState === 'EXPLODE') {
-            const angle = time * 0.22 + view.rotY * 0.45 + (i / nPhotos) * Math.PI * 2;
+            const angle = time * 0.22 + view.rotY * 0.45 + (activeIdx / Math.max(1, nActive)) * Math.PI * 2;
             const orbitX = isPortrait ? Math.min(W * 0.34, 24 * s) : Math.min(W * 0.33, 32 * s);
             const orbitY = isPortrait ? Math.min(H * 0.16, 13 * s) : Math.min(H * 0.13, 10 * s);
             const front = (Math.cos(angle) + 1) * 0.5;
@@ -1498,6 +1530,8 @@ const input = {
     lastY: 0,
     startTime: 0,
     moved: 0,
+    multiTouch: false,
+    suppressClickUntil: 0,
     pinch: null,
     lastTap: 0,
     lastTapX: 0,
@@ -1517,6 +1551,13 @@ function bindInput() {
         resetView();
     });
     container.addEventListener('contextmenu', (e) => e.preventDefault());
+    container.addEventListener('click', (e) => {
+        // Swallow the synthetic click browsers fire after a drag or pinch.
+        if (performance.now() < input.suppressClickUntil) {
+            e.preventDefault();
+            e.stopPropagation();
+        }
+    }, true);
 
     window.addEventListener('keydown', (e) => {
         if (!appStarted) return;
@@ -1547,6 +1588,7 @@ function onPointerDown(e) {
         input.startY = input.lastY = e.clientY;
         input.startTime = performance.now();
         input.moved = 0;
+        input.multiTouch = false;
         dragging = true;
         const container = $('canvas-container');
         if (container) container.classList.add('dragging');
@@ -1557,6 +1599,9 @@ function onPointerDown(e) {
             dist: Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y) || 1,
             zoom: view.targetZoom
         };
+        input.multiTouch = true;
+        input.dragId = null;
+        input.suppressClickUntil = performance.now() + 450;
         dragging = false;
         const container = $('canvas-container');
         if (container) container.classList.remove('dragging');
@@ -1600,12 +1645,21 @@ function onPointerUp(e) {
         const totalX = e.clientX - input.startX;
         const totalY = e.clientY - input.startY;
         const elapsed = now - input.startTime;
+        const cancel = e.type === 'pointercancel';
+        const multi = input.multiTouch;
         input.dragId = null;
+        input.pinch = null;
         dragging = false;
         const container = $('canvas-container');
         if (container) container.classList.remove('dragging');
 
-        if (input.moved < 12 && elapsed < 450) {
+        if (cancel) {
+            input.suppressClickUntil = now + 450;
+            return;
+        }
+        const distance = Math.hypot(totalX, totalY);
+        // Only count a real tap: finger/mouse stayed close to where it went down and ended quickly.
+        if (!multi && input.moved < 12 && distance < 12 && elapsed < 450) {
             const doubleTap = now - input.lastTap < 320 &&
                 Math.hypot(e.clientX - input.lastTapX, e.clientY - input.lastTapY) < 40;
             input.lastTap = now;
@@ -1613,8 +1667,8 @@ function onPointerUp(e) {
             input.lastTapY = e.clientY;
             if (doubleTap) resetView();
             else handleTap(e.clientX, e.clientY);
-        } else if (Math.abs(totalX) > 55 && Math.abs(totalX) > Math.abs(totalY) * 1.4 && elapsed < 800) {
-            cycleScene(totalX < 0 ? 1 : -1);
+        } else if (input.moved >= 12 || distance >= 12 || multi) {
+            input.suppressClickUntil = now + 450;
         }
     }
 }
@@ -1631,6 +1685,7 @@ function pickPhoto2D(x, y) {
     let bestDepth = -Infinity;
     for (let i = 0; i < photos.length; i++) {
         const ph = photos[i];
+        if (userImageCount > 0 && !ph.userSelected) continue;
         if (ph.alpha < 0.25 || ph.sw < 20 || ph.sh < 20) continue;
         const pad = Math.max(8, ph.sw * 0.12);
         if (Math.abs(x - ph.sx) <= ph.sw * 0.5 + pad && Math.abs(y - ph.sy) <= ph.sh * 0.55 + pad) {
@@ -1741,12 +1796,86 @@ function setCameraUI(mode) {
         btn.classList.toggle('live', mode === 'live');
         btn.classList.toggle('busy', mode === 'busy');
         btn.setAttribute('aria-pressed', mode === 'live' ? 'true' : 'false');
+        btn.setAttribute('aria-label', mode === 'live' ? 'Tắt camera' : mode === 'busy' ? 'Hủy bật camera' : 'Bật camera');
     }
-    if (label) label.textContent = mode === 'live' ? 'Camera bật' : mode === 'busy' ? 'Đang bật…' : 'Camera';
+    if (label) label.textContent = mode === 'live' ? 'Tắt camera' : mode === 'busy' ? 'Đang bật…' : 'Bật camera';
+}
+
+function setElHidden(id, hidden) {
+    const el = $(id);
+    if (el) el.classList.toggle('hidden', !!hidden);
+}
+
+function setCamTitle(text) {
+    const el = $('cam-title');
+    if (el && el.textContent !== text) el.textContent = text;
+}
+
+function setCamCollapsed(collapsed) {
+    if (!cam.card) return;
+    cam.card.classList.toggle('collapsed', !!collapsed);
+    const btn = $('camCollapse');
+    if (btn) {
+        btn.textContent = collapsed ? '+' : '–';
+        btn.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+        btn.setAttribute('aria-label', collapsed ? 'Mở rộng khung camera' : 'Thu gọn khung camera');
+    }
 }
 
 function setCamStatus(text) {
     if (cam.statusEl) cam.statusEl.textContent = text;
+    updateSceneA11y();
+}
+
+function setInputMode(mode) {
+    inputMode = mode;
+    const badge = $('mode-badge');
+    if (badge) {
+        badge.textContent = mode === 'camera' ? 'Đang dùng: Camera' : 'Đang dùng: Chuột/cảm ứng';
+        badge.classList.remove('hidden');
+    }
+    updateHint();
+    updateSceneA11y();
+}
+
+function isTouchDevice() {
+    return DEVICE.isTouch || !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+}
+
+function updateHint() {
+    if (!appStarted) return;
+    const isTouch = isTouchDevice();
+    const isCam = inputMode === 'camera';
+    let msg = '';
+    if (isCam) {
+        msg = 'Giơ tay vào khung nhé: xòe tay mở thư viện ảnh, chụm ngón chọn ảnh, nắm tay về cây thông.';
+    } else {
+        msg = isTouch ? 'Vuốt để xoay · Chạm để đổi cảnh · Chụm 2 ngón để zoom' : 'Kéo để xoay · Nhấp để đổi cảnh · Cuộn để zoom';
+    }
+    showHint(msg, 7500);
+}
+
+function updateEmptyPhotosState() {
+    const el = $('empty-photos');
+    if (el) el.classList.add('hidden');
+}
+
+function updateSceneA11y() {
+    if (!cvs) return;
+    let desc = 'Màn hình Giáng Sinh tương tác.';
+    if (appState === 'TREE') desc = 'Cây thông Noel lung linh làm từ ngàn hạt sáng.';
+    else if (appState === 'EXPLODE') {
+        desc = userImageCount === 0
+            ? 'Thư viện ảnh mẫu đang bay vòng quanh. Bạn có thể chọn ảnh riêng trong phần cài đặt.'
+            : 'Thư viện ảnh kỷ niệm của bạn đang bay vòng quanh.';
+    }
+    else if (appState === 'PHOTO') desc = 'Đang xem một tấm ảnh kỷ niệm lớn.';
+    else if (appState === 'HEART') desc = 'Một trái tim lớn đập nhịp nhàng từ các hạt sáng.';
+
+    if (cam.running) desc += ' Đang bật camera điều khiển bằng cử chỉ. Trạng thái: ' + (cam.statusEl ? cam.statusEl.textContent : '');
+    else desc += ' Đang điều khiển bằng ' + (isTouchDevice() ? 'cảm ứng.' : 'chuột.');
+
+    cvs.setAttribute('aria-label', desc);
 }
 
 function updateCameraSwitch(on) {
@@ -1759,22 +1888,27 @@ function updateCameraSwitch(on) {
 async function startCamera() {
     if (cam.running || cam.starting) return;
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-        showToast('Trình duyệt không hỗ trợ camera. Bạn vẫn dùng được chuột/cảm ứng.');
+        showToast('Trình duyệt của bạn chưa hỗ trợ camera, mình dùng chuột hoặc cảm ứng nhé.');
+        handleCamFailure();
         return;
     }
     cam.starting = true;
     cam.cancel = false;
     setCameraUI('busy');
-    setCamStatus('Đang kết nối…');
+    setCamTitle('Camera đang bật');
+    setCamStatus('Đang xin quyền camera');
     if (cam.card) cam.card.classList.remove('hidden');
+    if (cam.card) cam.card.setAttribute('data-state', 'busy');
     if (cam.idle) {
-        cam.idle.textContent = 'Đang xin quyền camera…';
+        cam.idle.textContent = 'Đợi mình chút nhé, đang xin quyền camera…';
         cam.idle.classList.remove('hidden');
     }
+    setCamCollapsed(false);
+    setElHidden('camRetry', true);
+    setElHidden('camStop', false);
+    setElHidden('camGuide', false);
 
     try {
-        await ensureHands();
-        if (cam.cancel) throw new Error('cancelled');
         const stream = await navigator.mediaDevices.getUserMedia({
             video: { facingMode: 'user', width: { ideal: 480 }, height: { ideal: 360 } },
             audio: false
@@ -1786,6 +1920,8 @@ async function startCamera() {
         cam.stream = stream;
         cam.video.srcObject = stream;
         await cam.video.play();
+        await ensureHands();
+        if (cam.cancel) throw new Error('cancelled');
 
         const hands = new Hands({
             locateFile: (file) => 'https://cdn.jsdelivr.net/npm/@mediapipe/hands/' + file
@@ -1802,30 +1938,62 @@ async function startCamera() {
         cam.running = true;
         cam.starting = false;
         if (cam.idle) cam.idle.classList.add('hidden');
+        if (cam.card) cam.card.setAttribute('data-state', 'live');
         setCameraUI('live');
-        setCamStatus('Đưa tay vào khung');
+        setCamStatus('Chưa thấy tay');
+        setInputMode('camera');
         updateCameraSwitch(true);
+        if (window.innerWidth <= 600) setCamCollapsed(true);
+        else setCamCollapsed(false);
         scheduleNextTrack();
-        showToast('Camera đã bật · Nắm tay: Cây thông · Mở tay: Thư viện ảnh');
+        showToast('Camera bật rồi nhé! Giơ tay vào khung là chơi được liền.');
     } catch (err) {
+        const cancelled = cam.cancel || (err && err.message === 'cancelled');
         cam.starting = false;
         cam.running = false;
         cleanupCamera();
         setCameraUI('off');
         updateCameraSwitch(false);
-        if (cam.card) cam.card.classList.add('hidden');
-        const name = err && err.name;
-        if (name === 'NotAllowedError' || name === 'PermissionDeniedError') {
-            showToast('Bạn chưa cho phép camera. Bật lại và chọn "Cho phép" nhé.');
-        } else if (name === 'NotFoundError' || name === 'DevicesNotFoundError') {
-            showToast('Không tìm thấy camera trên thiết bị.');
-        } else if (name === 'NotReadableError') {
-            showToast('Camera đang được ứng dụng khác sử dụng.');
-        } else if (err && err.message === 'cancelled') {
-            /* cancelled */
-        } else {
-            showToast('Không bật được camera. Vẫn dùng được chuột/cảm ứng.');
+        if (cancelled) {
+            if (cam.card) cam.card.classList.add('hidden');
+            setInputMode('pointer');
+            return;
         }
+        handleCamFailure(err);
+    }
+}
+
+function handleCamFailure(err) {
+    setInputMode('pointer');
+    setCamTitle('Không bật được camera');
+    setCamCollapsed(false);
+    if (cam.card) {
+        cam.card.classList.remove('hidden');
+        cam.card.setAttribute('data-state', 'error');
+    }
+    const name = err && err.name;
+    let msg = 'Tiếc quá, mình không bật được camera.';
+    if (name === 'NotAllowedError' || name === 'PermissionDeniedError') {
+        msg = 'Bạn chưa cho phép mình dùng camera.';
+    } else if (name === 'NotFoundError' || name === 'DevicesNotFoundError' || name === 'OverconstrainedError') {
+        msg = 'Máy này không tìm thấy camera.';
+    } else if (name === 'NotReadableError' || name === 'TrackStartError' || name === 'AbortError') {
+        msg = 'Camera đang bị ứng dụng khác dùng mất rồi.';
+    } else if (err && (err.message === 'script-load' || err.message === 'hands-missing')) {
+        msg = 'Mình chưa tải được bộ nhận diện bàn tay.';
+    }
+    setCamStatus(msg);
+    if (cam.idle) {
+        cam.idle.textContent = msg + ' Không sao đâu, mình chuyển sang dùng chuột hoặc cảm ứng nhé.';
+        cam.idle.classList.remove('hidden');
+    }
+    setElHidden('camStop', true);
+    setElHidden('camRetry', false);
+    if (cam.ctx && cam.canvas) cam.ctx.clearRect(0, 0, cam.canvas.width, cam.canvas.height);
+    showToast(msg + ' Bạn cứ dùng chuột hoặc cảm ứng bình thường nhé.');
+    const retry = $('camRetry');
+    if (retry) {
+        try { retry.focus({ preventScroll: true }); } catch (e) { /* ignore */ }
     }
 }
 
@@ -1858,9 +2026,19 @@ function stopCamera() {
     cleanupCamera();
     setCameraUI('off');
     updateCameraSwitch(false);
-    if (cam.card) cam.card.classList.add('hidden');
+    setCamCollapsed(false);
+    if (cam.card) {
+        cam.card.classList.add('hidden');
+        cam.card.setAttribute('data-state', 'idle');
+    }
+    setCamTitle('Camera đang bật');
+    setElHidden('camStop', false);
+    setElHidden('camGuide', false);
+    setElHidden('camRetry', true);
+    if (cam.idle) cam.idle.classList.add('hidden');
     if (cam.ctx && cam.canvas) cam.ctx.clearRect(0, 0, cam.canvas.width, cam.canvas.height);
-    if (wasOn) showToast('Camera đã tắt · Chuyển sang chuột/cảm ứng');
+    setInputMode('pointer');
+    if (wasOn) showToast('Tắt camera rồi nhé! Giờ bạn dùng chuột hoặc cảm ứng bình thường.');
 }
 
 function toggleCamera() {
@@ -1971,7 +2149,7 @@ function recognizeGestures(hands) {
         gesture.candidate = 'NONE';
         gesture.held = false;
         gesture.pinch.active = false;
-        setCamStatus('Đưa tay vào khung');
+        setCamStatus('Chưa thấy tay');
         return;
     }
 
@@ -1984,6 +2162,12 @@ function recognizeGestures(hands) {
         else if (m.extended >= 4 && m.pinch > 0.45) candidate = 'OPEN';
         else if (m.pinch < 0.36 && m.extended >= 1) candidate = 'PINCH';
     }
+
+    if (candidate === 'NONE') setCamStatus('Đã nhận diện tay');
+    else if (candidate === 'FIST') setCamStatus('Cử chỉ: nắm tay');
+    else if (candidate === 'OPEN') setCamStatus('Cử chỉ: xòe tay');
+    else if (candidate === 'PINCH') setCamStatus('Cử chỉ: chụm ngón');
+    else if (candidate === 'HEART') setCamStatus('Cử chỉ: trái tim');
 
     if (candidate === 'PINCH') {
         const raw = dist2(hands[0][4], hands[0][8]);
@@ -2003,22 +2187,27 @@ function recognizeGestures(hands) {
         gesture.since = now;
         gesture.held = false;
 
-        // In photo views, a held pinch works like a mouse click:
+        // In photo views, a held pinch works like a click:
         // EXPLODE opens the focused photo big, PHOTO closes it back to the gallery.
         if (inPhotos && !gesture.pinch.fired && now - gesture.pinch.since >= 240 && now - gesture.lastFire >= 900) {
             gesture.pinch.fired = true;
             gesture.lastFire = now;
             gesture.held = true;
             if (appState === 'EXPLODE') {
+                let idx = pickPhoto2D(W / 2, H / 2);
+                const active = (p) => userImageCount === 0 || (p && p.userSelected);
+                if (idx < 0 || !active(photos[idx])) {
+                    idx = active(photos[selectedIndex]) ? selectedIndex : photos.findIndex(active);
+                }
+                selectedIndex = idx >= 0 ? idx : 0;
                 setSceneState('PHOTO', 'gesture');
-                setCamStatus('🖼️ Mở ảnh lớn');
+                showToast('🤏 Mở ảnh lớn nhé.');
             } else {
                 setSceneState('EXPLODE', 'gesture');
-                setCamStatus('🖐️ Thư viện ảnh');
+                showToast('🤏 Quay lại thư viện ảnh nhé.');
             }
             return;
         }
-        setCamStatus(inPhotos ? '🤏 Chụm để mở ảnh' : '🤏 Đang zoom');
         return;
     }
     gesture.pinch.active = false;
@@ -2037,43 +2226,57 @@ function recognizeGestures(hands) {
         gesture.held = true;
         gesture.lastFire = now;
         setSceneState('TREE', 'gesture');
-        setCamStatus('✊ Cây thông');
-        showToast('✊ Cây thông');
+        showToast('✊ Về cây thông nhé!');
     } else if (candidate === 'OPEN') {
         gesture.held = true;
         gesture.lastFire = now;
         setSceneState('EXPLODE', 'gesture');
-        setCamStatus('🖐️ Thư viện ảnh');
-        showToast('🖐️ Thư viện ảnh');
+        showToast('🖐️ Mở thư viện ảnh cho bạn đây.');
     } else if (candidate === 'HEART') {
         gesture.held = true;
         gesture.lastFire = now;
         setSceneState('HEART', 'gesture');
-        setCamStatus('🫶 Trái tim');
-        showToast('🫶 Trái tim');
+        showToast('🫶 Gửi bạn một trái tim!');
     }
 }
 
 /* ---------------- UI manager ---------------- */
 
+let guideReturnFocus = null;
+
 function openSettings() {
     const el = $('settings');
     if (el) el.classList.remove('hidden');
+    const btn = $('btnSettings');
+    if (btn) btn.setAttribute('aria-expanded', 'true');
 }
 
 function closeSettings() {
     const el = $('settings');
     if (el) el.classList.add('hidden');
+    const btn = $('btnSettings');
+    if (btn) btn.setAttribute('aria-expanded', 'false');
 }
 
 function openGuide() {
     const el = $('guide');
-    if (el) el.classList.remove('hidden');
+    if (!el) return;
+    guideReturnFocus = document.activeElement;
+    el.classList.remove('hidden');
+    const ok = $('guideOk');
+    if (ok) {
+        try { ok.focus({ preventScroll: true }); } catch (e) { /* ignore */ }
+    }
 }
 
 function closeGuide() {
     const el = $('guide');
-    if (el) el.classList.add('hidden');
+    if (!el || el.classList.contains('hidden')) return;
+    el.classList.add('hidden');
+    if (guideReturnFocus && typeof guideReturnFocus.focus === 'function') {
+        try { guideReturnFocus.focus({ preventScroll: true }); } catch (e) { /* ignore */ }
+    }
+    guideReturnFocus = null;
 }
 
 function syncSoundSwitch() {
@@ -2093,7 +2296,10 @@ function toggleSound() {
 
 function syncFullscreenBtn() {
     const btn = $('setFullscreen');
-    if (btn) btn.textContent = document.fullscreenElement ? 'Tắt' : 'Bật';
+    if (!btn) return;
+    const active = !!document.fullscreenElement;
+    btn.textContent = active ? 'Tắt' : 'Bật';
+    btn.setAttribute('aria-label', active ? 'Tắt toàn màn hình' : 'Bật toàn màn hình');
 }
 
 function toggleFullscreen() {
@@ -2108,18 +2314,30 @@ function toggleFullscreen() {
 }
 
 function toggleCamCollapse() {
-    if (cam.card) cam.card.classList.toggle('collapsed');
+    if (!cam.card) return;
+    setCamCollapsed(!cam.card.classList.contains('collapsed'));
 }
 
-function startExperience() {
+function startExperience(camMode) {
     if (appStarted) return;
     appStarted = true;
 
     const intro = $('intro');
     if (intro) {
         intro.classList.add('leaving');
-        setTimeout(() => intro.classList.add('hidden'), 700);
+        intro.setAttribute('aria-hidden', 'true');
+        intro.querySelectorAll('button').forEach((btn) => {
+            btn.disabled = true;
+            btn.tabIndex = -1;
+        });
+        setTimeout(() => {
+            intro.classList.add('hidden');
+            intro.classList.remove('leaving');
+        }, 700);
     }
+
+    const actions = $('top-actions');
+    if (actions) actions.classList.remove('hidden');
 
     preset = resolvePreset();
     if (!initScene()) {
@@ -2134,8 +2352,12 @@ function startExperience() {
 
     if (SETTINGS.sound) audio.start();
     syncSoundSwitch();
+    syncFullscreenBtn();
     updateImageCount();
-    showHint('Kéo để xoay · Chạm để đổi cảnh · Cuộn để zoom', 7500);
+    updateSceneA11y();
+    setInputMode('pointer');
+
+    if (camMode) startCamera();
 }
 
 function initApp() {
@@ -2148,12 +2370,14 @@ function initApp() {
         if (el) el.addEventListener(evt, fn);
     };
 
-    on('btnStart', 'click', startExperience);
+    on('btnStartCam', 'click', () => startExperience(true));
+    on('btnStartNoCam', 'click', () => startExperience(false));
 
     on('btnSettings', 'click', () => {
         const panel = $('settings');
         if (!panel) return;
-        if (panel.classList.contains('hidden')) openSettings();
+        const hidden = panel.classList.contains('hidden');
+        if (hidden) openSettings();
         else closeSettings();
     });
     on('closeSettings', 'click', closeSettings);
@@ -2161,6 +2385,9 @@ function initApp() {
     on('btnCamera', 'click', toggleCamera);
     on('setCamera', 'click', toggleCamera);
     on('camCollapse', 'click', toggleCamCollapse);
+    on('camGuide', 'click', openGuide);
+    on('camStop', 'click', stopCamera);
+    on('camRetry', 'click', startCamera);
 
     on('setSound', 'click', toggleSound);
     on('setFullscreen', 'click', toggleFullscreen);
@@ -2178,6 +2405,9 @@ function initApp() {
     on('btnGuide', 'click', openGuide);
     on('closeGuide', 'click', closeGuide);
     on('guideOk', 'click', closeGuide);
+    on('guide', 'click', (e) => {
+        if (e.target === e.currentTarget) closeGuide();
+    });
 
     window.addEventListener('pagehide', cleanupAll);
     window.addEventListener('beforeunload', cleanupAll);

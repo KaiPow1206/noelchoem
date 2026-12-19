@@ -32,13 +32,13 @@
         </span>
     </header>
 
-    <!-- Top-right actions -->
-    <div id="top-actions">
-        <button id="btnCamera" class="pill" type="button" aria-pressed="false">
+    <!-- Top-right actions (hidden until the experience starts) -->
+    <div id="top-actions" class="hidden">
+        <button id="btnCamera" class="pill" type="button" aria-pressed="false" aria-label="Bật camera">
             <span class="dot" aria-hidden="true"></span>
-            <span id="camera-label">Camera</span>
+            <span id="camera-label">Bật camera</span>
         </button>
-        <button id="btnSettings" class="icon-btn" type="button" aria-label="Cài đặt">
+        <button id="btnSettings" class="icon-btn" type="button" aria-label="Cài đặt" aria-controls="settings" aria-expanded="false">
             <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
                 <path fill="currentColor"
                     d="M12 15.5A3.5 3.5 0 1 1 12 8.5a3.5 3.5 0 0 1 0 7zm7.4-2.6l2 1.6-2 3.4-2.4-1a7.6 7.6 0 0 1-1.7 1l-.4 2.5h-4l-.4-2.5a7.6 7.6 0 0 1-1.7-1l-2.4 1-2-3.4 2-1.6a7.4 7.4 0 0 1 0-2l-2-1.6 2-3.4 2.4 1a7.6 7.6 0 0 1 1.7-1l.4-2.5h4l.4 2.5a7.6 7.6 0 0 1 1.7 1l2.4-1 2 3.4-2 1.6a7.4 7.4 0 0 1 0 2z" />
@@ -46,39 +46,52 @@
         </button>
     </div>
 
+    <!-- Current input mode -->
+    <div id="mode-badge" class="hidden" role="status" aria-live="polite">Đang dùng: Chuột/cảm ứng</div>
+
     <!-- Camera preview card -->
-    <section id="camera-card" class="hidden" aria-label="Xem trước camera">
+    <section id="camera-card" class="hidden" aria-label="Camera và nhận diện bàn tay" data-state="idle">
+        <div class="cam-head">
+            <span class="cam-dot" aria-hidden="true"></span>
+            <span id="cam-title">Camera đang bật</span>
+            <button id="camCollapse" type="button" aria-label="Thu gọn khung camera" aria-expanded="true">–</button>
+        </div>
         <div class="cam-stage">
             <video id="hand-video" playsinline muted></video>
-            <canvas id="camera-preview"></canvas>
-            <div class="cam-idle" id="cam-idle">Camera đang khởi động…</div>
+            <canvas id="camera-preview" aria-hidden="true"></canvas>
+            <div class="cam-idle" id="cam-idle">Đang xin quyền camera…</div>
         </div>
         <div class="cam-bar">
-            <span id="cam-status">Đang kết nối…</span>
-            <button id="camCollapse" type="button" aria-label="Thu gọn camera">–</button>
+            <span id="cam-status" role="status" aria-live="polite">Đang xin quyền camera</span>
         </div>
+        <div class="cam-actions">
+            <button id="camGuide" class="cam-btn" type="button">Xem cử chỉ</button>
+            <button id="camStop" class="cam-btn danger" type="button">Tắt camera</button>
+            <button id="camRetry" class="cam-btn hidden" type="button">Thử lại camera</button>
+        </div>
+        <p class="cam-privacy">Camera chỉ dùng để nhìn bàn tay thôi. Hình ảnh được xử lý ngay trên máy, không ghi lại và không gửi đi đâu; bạn tắt lúc nào cũng được. (Mã nhận diện tay tải từ CDN.)</p>
     </section>
 
-    <!-- Settings drawer -->
+    <!-- Camera preview card -->
     <aside id="settings" class="hidden" aria-label="Cài đặt">
         <div class="settings-head">
             <h2>Cài đặt</h2>
-            <button id="closeSettings" class="icon-btn small" type="button" aria-label="Đóng">×</button>
+            <button id="closeSettings" class="icon-btn small" type="button" aria-label="Đóng cài đặt">×</button>
         </div>
 
         <div class="setting-row">
-            <span class="setting-label">Camera</span>
-            <button id="setCamera" class="switch" type="button" role="switch" aria-checked="false"><i></i></button>
+            <span class="setting-label" id="labelCamera">Camera</span>
+            <button id="setCamera" class="switch" type="button" role="switch" aria-checked="false" aria-label="Camera"><i></i></button>
         </div>
 
         <div class="setting-row">
-            <span class="setting-label">Âm thanh</span>
-            <button id="setSound" class="switch on" type="button" role="switch" aria-checked="true"><i></i></button>
+            <span class="setting-label" id="labelSound">Âm thanh</span>
+            <button id="setSound" class="switch on" type="button" role="switch" aria-checked="true" aria-label="Âm thanh"><i></i></button>
         </div>
 
         <div class="setting-row">
-            <span class="setting-label">Toàn màn hình</span>
-            <button id="setFullscreen" class="mini" type="button">Bật</button>
+            <span class="setting-label" id="labelFullscreen">Toàn màn hình</span>
+            <button id="setFullscreen" class="mini" type="button" aria-label="Bật toàn màn hình">Bật</button>
         </div>
 
         <div class="settings-actions">
@@ -86,8 +99,7 @@
             <button id="btnGuide" class="wide ghost" type="button">Hướng dẫn điều khiển</button>
         </div>
 
-        <p class="settings-note">Camera chỉ bật khi bạn đồng ý. Không có camera, mọi thứ vẫn dùng được bằng chuột hoặc
-            cảm ứng.</p>
+        <p class="settings-note">Camera chỉ bật khi bạn đồng ý. Khi bật, mã nhận diện tay được tải từ CDN còn hình ảnh camera thì xử lý ngay trên máy, không ghi hình và không gửi đi đâu; bạn tắt lúc nào cũng được. Không dùng camera vẫn chơi bình thường bằng chuột hoặc cảm ứng.</p>
     </aside>
 
     <!-- Intro -->
@@ -201,12 +213,15 @@
             </div>
             <h1>Noel Cho Em</h1>
             <div class="intro-actions">
-                <button id="btnStart" type="button">
-                    <span>Bắt đầu</span>
-                    <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
-                        <path fill="currentColor"
-                            d="M13.172 12l-4.95-4.95 1.414-1.414L16 12l-6.364 6.364-1.414-1.414z" />
-                    </svg>
+                <button id="btnStartCam" type="button" class="intro-choice primary">
+                    <span class="choice-ico" aria-hidden="true">📷</span>
+                    <span class="choice-title">Dùng camera</span>
+                    <small class="choice-desc">Điều khiển bằng cử chỉ tay. Camera chỉ dùng để nhận diện bàn tay thôi, không ghi hình và tắt lúc nào cũng được.</small>
+                </button>
+                <button id="btnStartNoCam" type="button" class="intro-choice ghost">
+                    <span class="choice-ico" aria-hidden="true">🖱️</span>
+                    <span class="choice-title">Không dùng camera</span>
+                    <small class="choice-desc">Không cần bật camera. Cứ dùng chuột hoặc cảm ứng: nhấp để đổi cảnh, kéo để xoay, cuộn hoặc chụm hai ngón để phóng to.</small>
                 </button>
             </div>
         </div>
@@ -220,19 +235,19 @@
 
             <div class="guide-grid">
                 <div class="guide-item">
-                    <span class="guide-ico">🖱️</span>
+                    <span class="guide-ico" aria-hidden="true">🖱️</span>
                     <div><strong>Kéo</strong><small>Xoay không gian</small></div>
                 </div>
                 <div class="guide-item">
-                    <span class="guide-ico">👆</span>
-                    <div><strong>Chạm</strong><small>Đổi cảnh</small></div>
+                    <span class="guide-ico" aria-hidden="true">👆</span>
+                    <div><strong>Chạm / nhấp</strong><small>Đổi cảnh</small></div>
                 </div>
                 <div class="guide-item">
-                    <span class="guide-ico">🔍</span>
+                    <span class="guide-ico" aria-hidden="true">🔍</span>
                     <div><strong>Cuộn / chụm 2 ngón</strong><small>Zoom</small></div>
                 </div>
                 <div class="guide-item">
-                    <span class="guide-ico">👆👆</span>
+                    <span class="guide-ico" aria-hidden="true">👆👆</span>
                     <div><strong>Chạm 2 lần</strong><small>Về cây thông</small></div>
                 </div>
             </div>
@@ -240,24 +255,24 @@
             <h3>Bằng cử chỉ tay</h3>
             <div class="guide-grid">
                 <div class="guide-item">
-                    <span class="guide-ico">✊</span>
-                    <div><strong>Nắm tay</strong><small>Cây thông</small></div>
+                    <span class="guide-ico" aria-hidden="true">✊</span>
+                    <div><strong>Nắm tay</strong><small>Quay về cây thông</small></div>
                 </div>
                 <div class="guide-item">
-                    <span class="guide-ico">🖐️</span>
-                    <div><strong>Mở tay</strong><small>Thư viện ảnh</small></div>
+                    <span class="guide-ico" aria-hidden="true">🖐️</span>
+                    <div><strong>Xòe tay</strong><small>Mở thư viện ảnh</small></div>
                 </div>
                 <div class="guide-item">
-                    <span class="guide-ico">🤏</span>
-                    <div><strong>Chụm ngón</strong><small>Zoom · Mở ảnh lớn</small></div>
+                    <span class="guide-ico" aria-hidden="true">🤏</span>
+                    <div><strong>Chụm ngón</strong><small>Chọn / phóng ảnh</small></div>
                 </div>
                 <div class="guide-item">
-                    <span class="guide-ico">🫶</span>
+                    <span class="guide-ico" aria-hidden="true">🫶</span>
                     <div><strong>Hai tay</strong><small>Trái tim</small></div>
                 </div>
             </div>
 
-            <p class="guide-note">Bật camera ở nút phía trên khi bạn muốn điều khiển bằng tay.</p>
+            <p class="guide-note">Muốn điều khiển bằng tay thì bật camera ở nút phía trên nhé. Xòe tay để mở thư viện ảnh, chụm ngón để chọn hoặc phóng ảnh, nắm tay để quay về cây thông.</p>
             <button id="guideOk" class="wide" type="button">Đã hiểu</button>
         </div>
     </div>
